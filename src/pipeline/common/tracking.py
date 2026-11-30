@@ -26,6 +26,7 @@ leaderboard instead (pipeline.eval.benchmark).
 """
 
 import json
+import os
 import subprocess
 import warnings
 from datetime import datetime, timezone
@@ -171,6 +172,81 @@ def language_batching_params(lb) -> dict:
     }
 
 
+ALLOW_EXISTING_NAME = "ALLOW_EXISTING_NAME"
+
+
+def _client(tracking_uri: str):
+    from mlflow.tracking import MlflowClient
+
+    os.environ.setdefault("MLFLOW_TRACKING_USERNAME", os.environ.get("DAGSHUB_USER", ""))
+    os.environ.setdefault("MLFLOW_TRACKING_PASSWORD", os.environ.get("DAGSHUB_TOKEN", ""))
+    return MlflowClient(tracking_uri=tracking_uri)
+
+
+def training_runs_named(name: str, tracking_uri: str, experiment_name: str) -> list[str]:
+    """Ids of the (not deleted) runs called `name` in the training experiment."""
+    client = _client(tracking_uri)
+    experiment = client.get_experiment_by_name(experiment_name)
+    if experiment is None:
+        return []
+    runs = client.search_runs(
+        [experiment.experiment_id], filter_string=f"attributes.run_name = '{name}'"
+    )
+    return [run.info.run_id for run in runs]
+
+
+def leaderboard_rows_named(
+    name: str, leaderboard_uri: str, protocol: str | None = None
+) -> list[tuple[str, str]]:
+    """(experiment, row id) of the (not deleted) leaderboard rows called `name`, in the
+    slsb-<protocol> experiment, or in every slsb-* experiment when no protocol is given."""
+    client = _client(leaderboard_uri)
+    if protocol is not None:
+        experiments = [client.get_experiment_by_name(f"slsb-{protocol}")]
+    else:
+        experiments = client.search_experiments(filter_string="name LIKE 'slsb-%'")
+    rows = []
+    for experiment in filter(None, experiments):
+        for run in client.search_runs(
+            [experiment.experiment_id], filter_string=f"tags.`slsb.model` = '{name}'"
+        ):
+            rows.append((experiment.name, run.info.run_id))
+    return rows
+
+
+def refuse_reused_name(params: Params, cfg: dict, own_run_id: str | None = None) -> None:
+    """Before a NEW training run is created: stop if its name already belongs to another
+    training run or a leaderboard row. DagsHub accepts duplicate names, so two runs could
+    otherwise share one, and the leaderboard matches rows by name. A run being restarted
+    from scratch may reuse its own earlier run (`own_run_id`). ALLOW_EXISTING_NAME=1 reuses
+    a name on purpose; if DagsHub cannot be reached the check only warns, like tracking."""
+    if os.environ.get(ALLOW_EXISTING_NAME) == "1":
+        print(f"WARNING: {ALLOW_EXISTING_NAME}=1, not checking whether {params.run} is in use")
+        return
+    try:
+        found = [
+            f"training run {run_id}"
+            for run_id in training_runs_named(
+                params.run, cfg["tracking_uri"], cfg.get("experiment_name", "ssl-pretraining")
+            )
+            if run_id != own_run_id
+        ]
+        if cfg.get("leaderboard_uri"):
+            found += [
+                f"leaderboard row {row_id} in {experiment}"
+                for experiment, row_id in leaderboard_rows_named(params.run, cfg["leaderboard_uri"])
+            ]
+    except Exception as e:  # noqa: BLE001 -- an outage must not stop training (see above)
+        warnings.warn(f"could not check whether the name {params.run} is already in use: {e}")
+        return
+    if found:
+        raise SystemExit(
+            f"{params.run} is already used by {', '.join(found)}. A new run needs a name of its "
+            f"own: give it a tag (TAG=...). To reuse the name on purpose, set "
+            f"{ALLOW_EXISTING_NAME}=1."
+        )
+
+
 def start_training_run(
     params: Params, config_path: str, resume_step: int, run_params: dict
 ) -> MLflowLogger | None:
@@ -183,6 +259,8 @@ def start_training_run(
     run_id = previous if resume_step > 0 else None
     if resume_step > 0 and not previous:
         print(f"WARNING: no {id_file}; logging this resumed run as a new MLflow run")
+    if run_id is None:
+        refuse_reused_name(params, cfg, own_run_id=previous)
 
     def open_run(rid):
         return MLflowLogger(

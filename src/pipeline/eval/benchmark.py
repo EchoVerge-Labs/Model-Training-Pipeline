@@ -88,6 +88,34 @@ def require_complete_pretraining(params: Params, allow_incomplete: bool = False)
         )
 
 
+def protocol_of(slsb_version: str) -> str:
+    """The leaderboard protocol of an slsb release: 0.5.0 -> v0.5 (experiment slsb-v0.5)."""
+    major, minor = slsb_version.split(".")[:2]
+    return f"v{major}.{minor}"
+
+
+def refuse_existing_row(plan: "Plan") -> None:
+    """Stop before benchmarking when the row's name is already on this protocol's
+    leaderboard: SLSB would refuse to log it only after the whole benchmark has run.
+    Replacing a row is REPLACE=1 (`--replace`); without DagsHub access this only warns."""
+    from pipeline.common.tracking import leaderboard_rows_named
+
+    if not (os.environ.get("DAGSHUB_USER") and os.environ.get("DAGSHUB_TOKEN")):
+        return  # the results will not be logged either (see main)
+    protocol = protocol_of(plan.slsb_version)
+    try:
+        rows = leaderboard_rows_named(plan.name, plan.leaderboard_uri, protocol)
+    except Exception as e:  # noqa: BLE001
+        warnings.warn(f"could not check the leaderboard for an existing {plan.name} row: {e}")
+        return
+    if rows:
+        raise SystemExit(
+            f"slsb-{protocol} already has a row named {plan.name} "
+            f"({', '.join(row_id for _, row_id in rows)}), so the result could not be logged. "
+            f"To replace that row, run with REPLACE=1; for a different row, give NAME=..."
+        )
+
+
 def failed_tasks(metrics_path: Path) -> list[str]:
     """(task/language/seed) entries slsb did not finish. slsb exits 0 even when individual
     tasks error, so without this a partial result would be copied and logged as if complete."""
@@ -355,6 +383,9 @@ def main(argv: list[str] | None = None) -> int:
         require_complete_pretraining(params, args.allow_incomplete)
         if not Path(plan.upstream).is_dir():
             raise SystemExit(f"ERROR: {plan.upstream} does not exist -- run `make ckpt` first")
+
+    if log_cmd is not None and not (args.no_log or args.replace):
+        refuse_existing_row(plan)
 
     rc = subprocess.call(run_cmd)
     if rc != 0:

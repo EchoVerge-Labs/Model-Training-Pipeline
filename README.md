@@ -126,6 +126,11 @@ checkpoint has made depend on which checkpoint is selected and on the real audio
 The planned passes are a tag on the run (`passes_planned`). A tag may not contain a token that
 reads like a count (`p30`, `u9000`, `v2`).
 
+A name belongs to one run. `make train` refuses to start a new run whose name already
+belongs to another DagsHub training run or a leaderboard row (`ALLOW_EXISTING_NAME=1` reuses
+it on purpose), and `make bench` stops before benchmarking when the protocol's leaderboard
+already has the row (`REPLACE=1` replaces it).
+
 e.g. `wavlm-large-copt-si-ta-200h-v2`, `hubert-large-copt-si-ta-200h-cnn-v2`,
 `xlsr300m-copt-si-ta-200h-homog-v2`, `hubert-large-lora-si-ta-200h-cnn-v2`,
 `wavlm-large-copt-si-ta-1h-v2-smoke`. `make name MODEL=… VARIANT=… TAG=…` prints it. A model's

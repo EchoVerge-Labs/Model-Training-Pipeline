@@ -77,3 +77,5 @@ benchmark:
 mlflow:
   tracking_uri: https://dagshub.com/EchoVerge-LABS/Model-Training-Pipeline.mlflow
   experiment_name: ssl-pretraining
+  # the SLSB leaderboard: a new run's name must not already name a row there
+  leaderboard_uri: https://dagshub.com/EchoVerge-LABS/SLSB-benchmark.mlflow
