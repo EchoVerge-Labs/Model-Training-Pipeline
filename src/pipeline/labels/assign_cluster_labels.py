@@ -12,6 +12,7 @@ from pathlib import Path
 
 import joblib
 
+from pipeline.common.data_check import check_kmeans_fit
 from pipeline.common.device import get_device
 from pipeline.common.provenance import (
     code_version,
@@ -70,6 +71,7 @@ def main():
 
     shards = shard_identity(params.shard.output_dir)
     kmeans = read_kmeans_provenance(cfg.kmeans_output)
+    check_kmeans_fit(params, kmeans, shards["cuts_sha256"])  # before the GPU pass
     km = joblib.load(cfg.kmeans_output)
     device = get_device()
     model = load_feature_model(params.pretrain.base_model, cfg.layer, device)

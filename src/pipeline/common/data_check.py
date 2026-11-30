@@ -21,7 +21,7 @@ from pipeline.common.schema import Params
 
 
 def _refuse(problem: str, fix: str) -> None:
-    raise SystemExit(f"Refusing to train: {problem}. {fix}")
+    raise SystemExit(f"Refusing to use this data: {problem}. {fix}")
 
 
 def check_shards(shar_dir: str | Path, manifest: str | Path) -> dict:
@@ -82,21 +82,26 @@ def check_labels(params: Params, shards: dict) -> dict:
             f"{labels_path} was made with another k-means model than {kmeans_path}",
             "Re-run `make labels`.",
         )
+    check_kmeans_fit(params, kmeans, shards["shards"]["cuts_sha256"])
+    return record
+
+
+def check_kmeans_fit(params: Params, kmeans: dict, cuts_sha256: str) -> None:
+    """The k-means model was fitted on the selection the config names (cluster.kmeans_data,
+    by default the run's own data) and, when that is the run's own data, on these shards."""
+    path = kmeans["kmeans"]["path"]
     fitted_on = kmeans["fitted_on"]
     if fitted_on.get("data_id") != params.kmeans_data_id:
         _refuse(
-            f"{kmeans_path} was fitted on {fitted_on.get('data_id')}, but the config says "
+            f"{path} was fitted on {fitted_on.get('data_id')}, but the config says "
             f"{params.kmeans_data_id}",
             "Refit it with `make fit-kmeans FORCE=1`.",
         )
-    if params.kmeans_data_id == params.data_id and (
-        fitted_on["cuts_sha256"] != shards["shards"]["cuts_sha256"]
-    ):
+    if params.kmeans_data_id == params.data_id and fitted_on["cuts_sha256"] != cuts_sha256:
         _refuse(
-            f"{kmeans_path} was fitted on an older set of {params.data_id} shards",
+            f"{path} was fitted on an older set of {params.data_id} shards",
             "Refit it with `make fit-kmeans FORCE=1`, then re-run `make labels`.",
         )
-    return record
 
 
 def check_training_data(params: Params) -> dict:

@@ -79,3 +79,20 @@ def test_kmeans_fitted_on_another_selection_is_refused(run):
     km.write_text(json.dumps(record))
     with pytest.raises(SystemExit, match="fitted on si-ta-200h"):
         check_training_data(params)
+
+
+def test_kmeans_fitted_on_an_older_set_of_the_same_shards_is_refused(run):
+    """What `make labels` checks before labelling, and training checks again."""
+    from pipeline.common.data_check import check_kmeans_fit
+    from pipeline.common.provenance import read_kmeans_provenance, shard_identity
+
+    params, tmp_path = run
+    km = sidecar(tmp_path / "km.joblib")
+    record = json.loads(km.read_text())
+    record["fitted_on"]["cuts_sha256"] = "0" * 64
+    km.write_text(json.dumps(record))
+    current = shard_identity(tmp_path / "shars")["cuts_sha256"]
+    with pytest.raises(SystemExit, match="older set of si-1h shards"):
+        check_kmeans_fit(params, read_kmeans_provenance(tmp_path / "km.joblib"), current)
+    with pytest.raises(SystemExit, match="older set of si-1h shards"):
+        check_training_data(params)
