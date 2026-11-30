@@ -23,8 +23,8 @@ from pipeline.common.schema import (
     ShardConfig,
 )
 from pipeline.common.tracking import RUN_FILE, run_record
-from pipeline.data.shard import shard_cuts
 from pipeline.training.masked_prediction import train
+from tests.data_records import record_labels, shard_with_record
 
 K = 6
 
@@ -60,11 +60,12 @@ def _setup(tmp_path):
         frames = int(model._get_feat_extract_output_lengths(n))
         labels[f"c{i}"] = rng.integers(0, K, frames).tolist()
     shars = tmp_path / "shars"
-    shard_cuts(CutSet.from_cuts(cuts), str(shars), shard_size=4, audio_format="flac")
+    shard_with_record(CutSet.from_cuts(cuts), shars, tmp_path / "manifest", "si-1h", 4)
     labels_path = tmp_path / "labels.jsonl.gz"
     with gzip.open(labels_path, "wt", encoding="utf-8") as f:
         for cid, lab in labels.items():
             f.write(json.dumps({"id": cid, "labels": lab}) + "\n")
+    record_labels(labels_path, shars, tmp_path / "km.joblib")
     return base, shars, labels_path
 
 
@@ -83,6 +84,7 @@ def _params(tmp_path, base, shars, labels_path, max_updates, model_key="hubert")
             exclude_channels_file="unused",
             drive_root="unused",
             drive_index_path="unused",
+            manifest_dir=str(tmp_path / "manifest"),
         ),
         shard=ShardConfig(
             shard_size=4,
@@ -97,7 +99,7 @@ def _params(tmp_path, base, shars, labels_path, max_updates, model_key="hubert")
             seed=1,
             sample_hours=1.0,
             max_frames=1000,
-            kmeans_output="unused",
+            kmeans_output=str(tmp_path / "km.joblib"),
             labels_output=str(labels_path),
         ),
         pretrain=PretrainConfig(

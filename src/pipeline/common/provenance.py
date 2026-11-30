@@ -91,3 +91,21 @@ def write_provenance(target: str | Path, record: dict) -> Path:
 def read_provenance(target: str | Path) -> dict | None:
     path = sidecar(target)
     return json.loads(path.read_text()) if path.is_file() else None
+
+
+def read_kmeans_provenance(kmeans_path: str | Path) -> dict:
+    """The k-means model's provenance, checked against the model file itself."""
+    path = sidecar(kmeans_path)
+    if not path.is_file():
+        raise SystemExit(
+            f"{kmeans_path} has no {path.name}, so nothing shows which shards it was fitted "
+            f"on. Refit it with `make fit-kmeans FORCE=1`."
+        )
+    record = json.loads(path.read_text())
+    if record["kmeans"]["sha256"] != sha256_file(kmeans_path):
+        raise SystemExit(
+            f"{kmeans_path} is not the k-means model its {path.name} describes (sha256 "
+            f"differs); it was replaced without being refitted. Refit it with "
+            f"`make fit-kmeans FORCE=1`."
+        )
+    return record

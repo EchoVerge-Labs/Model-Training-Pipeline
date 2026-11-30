@@ -15,13 +15,13 @@ import joblib
 from pipeline.common.device import get_device
 from pipeline.common.provenance import (
     code_version,
+    read_kmeans_provenance,
     sha256_file,
     shard_identity,
     sidecar,
     utc_now,
 )
 from pipeline.common.schema import Params, add_run_args, variants_arg
-from pipeline.labels.fit_kmeans import read_kmeans_provenance
 from pipeline.labels.layer_features import (
     base_normalizes,
     layer_features,

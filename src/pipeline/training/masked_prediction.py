@@ -63,6 +63,7 @@ from pipeline.common.checkpoints import (
     prune_checkpoints,
     save_checkpoint,
 )
+from pipeline.common.data_check import check_training_data
 from pipeline.common.datamodule import create_dataloader, create_language_dataloaders
 from pipeline.common.device import get_device
 from pipeline.common.schema import Params, add_run_args, load_params, variants_arg
@@ -244,6 +245,9 @@ def train(
 
     # models/<run>/run.json: this folder is this config's, or the run stops here.
     claim_run_folder(params, write=int(os.environ.get("LOCAL_RANK", "0")) == 0)
+    # The shards (and labels, k-means) must be the data the config names: checked on every
+    # rank, since each node reads its own copy.
+    data_tags = check_training_data(params)
 
     if is_main:
         print(f"Run: {params.run} (data {params.data_id})")
@@ -414,6 +418,8 @@ def train(
                 **language_batching_params(lb),
             }
             mlflow_logger = start_training_run(params, config_path, resume_step, run_params)
+            if mlflow_logger is not None:
+                mlflow_logger.set_tags(data_tags)
         except Exception as e:  # noqa: BLE001 -- experiment tracking must never kill a training run
             print(f"WARNING: MLflow setup failed: {e}")
             mlflow_logger = None

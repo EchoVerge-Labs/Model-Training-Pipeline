@@ -119,9 +119,14 @@ def test_kmeans_and_labels_record_the_shards_they_were_made_from(tmp_path):
     import gzip
     import json
 
-    from pipeline.common.provenance import read_provenance, shard_identity, sidecar
+    from pipeline.common.provenance import (
+        read_kmeans_provenance,
+        read_provenance,
+        shard_identity,
+        sidecar,
+    )
     from pipeline.labels.assign_cluster_labels import write_labels_provenance
-    from pipeline.labels.fit_kmeans import read_kmeans_provenance, write_kmeans_provenance
+    from pipeline.labels.fit_kmeans import write_kmeans_provenance
 
     with pytest.raises(SystemExit, match="Re-run `make shard`"):
         shard_identity(_make_shars(tmp_path / "old", [2.0, 2.1]))  # no provenance.json
