@@ -466,6 +466,8 @@ def claim_manifest_dir(
         existing = manifest_dir / name
         if existing.is_file() and sha256_file(existing) != sha256_text(text):
             problems.append(f"{name} would change (the catalog or the Drive index differ)")
+    if path.exists() and not problems:
+        return  # the same selection: keep its record, which may say more than a new one would
     if problems:
         if not force:
             sys.exit(

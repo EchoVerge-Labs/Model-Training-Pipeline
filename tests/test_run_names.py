@@ -228,6 +228,12 @@ def test_select_refuses_to_replace_a_manifest_even_with_the_same_settings(tmp_pa
     assert set(record["manifests"]) == {"train.jsonl"}
     assert "catalog_sha256" in record
 
+    # re-running an unchanged selection keeps its record (data A's notes its catalog's md5)
+    (manifest_dir / "train.jsonl").write_text('{"id": "b"}\n')
+    (manifest_dir / SELECTION_FILE).write_text(json.dumps({**record, "note": "kept"}))
+    claim_manifest_dir(d, {"train.jsonl": '{"id": "b"}\n'})
+    assert json.loads((manifest_dir / SELECTION_FILE).read_text())["note"] == "kept"
+
 
 def test_fit_kmeans_never_overwrites_an_existing_model(tmp_path, monkeypatch):
     import sys
