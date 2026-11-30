@@ -516,7 +516,6 @@ def main():
         build_path_lookup(drive_index),
         build_name_lookup(drive_index),
     )
-    write_unresolved(unresolved, params.reports_dir / "unresolved_clips.csv")
     reasons = [reason for _, reason in unresolved]
     cleaning = {
         "to_train_rows": n_rows,
@@ -552,9 +551,10 @@ def main():
 
     manifest_dir = Path(cfg.manifest_dir)
     manifests = {"train.jsonl": manifest_text(train), "dev.jsonl": manifest_text(holdout)}
-    claim_manifest_dir(params, manifests, force=args.force)
+    claim_manifest_dir(params, manifests, force=args.force)  # before anything is written
     for name, text in manifests.items():
         (manifest_dir / name).write_text(text, encoding="utf-8")
+    write_unresolved(unresolved, params.reports_dir / "unresolved_clips.csv")
     write_report(
         train,
         holdout,
