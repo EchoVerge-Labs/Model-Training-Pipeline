@@ -1,8 +1,10 @@
 """What a piece of data or a model was made from: content hashes and the code version.
 
 Each stage that writes data the next stage depends on (shards, k-means, labels) records
-these next to its output, so a later stage can check it is reading what it expects
-instead of trusting a folder name.
+these in a sidecar file next to its output, `<output>.provenance.json`, so a later stage
+can check it is reading what it expects instead of trusting a folder name. The record
+sits beside a shard folder, not inside it: Lhotse reads every file in a Shar folder as
+a data field.
 """
 
 import hashlib
@@ -10,8 +12,6 @@ import json
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
-
-PROVENANCE_FILE = "provenance.json"
 
 
 def sha256_file(path: str | Path, chunk_size: int = 1 << 20) -> str:
@@ -60,12 +60,34 @@ def manifest_record(manifest: str | Path) -> dict:
     }
 
 
-def write_provenance(folder: str | Path, record: dict) -> Path:
-    path = Path(folder) / PROVENANCE_FILE
+def sidecar(path: str | Path) -> Path:
+    """Where a single file's provenance lives: `<file>.provenance.json` next to it."""
+    return Path(f"{path}.provenance.json")
+
+
+def shard_identity(shar_dir: str | Path) -> dict:
+    """The identity of a set of shards, from their provenance.json, for the records of what
+    is made from them. Shards without one predate these records and must be rebuilt."""
+    prov = read_provenance(shar_dir)
+    if prov is None:
+        raise SystemExit(
+            f"{shar_dir} has no {sidecar(shar_dir).name}, so nothing shows which manifest these shards "
+            f"came from. Re-run `make shard` to rebuild them with one."
+        )
+    return {
+        "dir": str(shar_dir),
+        "data_id": prov.get("data_id"),
+        "cuts_sha256": prov["shards"]["cuts_sha256"],
+        "manifest_sha256": prov["manifest"]["sha256"],
+    }
+
+
+def write_provenance(target: str | Path, record: dict) -> Path:
+    path = sidecar(target)
     path.write_text(json.dumps(record, indent=2) + "\n")
     return path
 
 
-def read_provenance(folder: str | Path) -> dict | None:
-    path = Path(folder) / PROVENANCE_FILE
+def read_provenance(target: str | Path) -> dict | None:
+    path = sidecar(target)
     return json.loads(path.read_text()) if path.is_file() else None

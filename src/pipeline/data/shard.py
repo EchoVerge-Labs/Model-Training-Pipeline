@@ -11,11 +11,11 @@ import tempfile
 from pathlib import Path
 
 from pipeline.common.provenance import (
-    PROVENANCE_FILE,
     code_version,
     manifest_record,
     sha256_file,
     sha256_text,
+    sidecar,
     utc_now,
     write_provenance,
 )
@@ -169,7 +169,7 @@ def shard_cuts(
     are complete (and, given `languages`, checked). Writing straight into an existing
     folder would leave an older, larger set's extra shards in place, and training reads
     every shard in the folder. Given `record` (what the shards were made from), a
-    provenance.json describing them is written inside the folder before the swap.
+    `<output_dir>.provenance.json` describing them is written next to the folder.
     """
     output_path = Path(output_dir)
     staging = output_path.with_name(output_path.name + ".tmp")
@@ -197,11 +197,11 @@ def shard_cuts(
 
     if languages is not None:
         check_shard_languages(str(staging), languages)
-    if record is not None:
-        write_provenance(
-            staging, {**record, "shards": shard_summary(staging), "made_at": utc_now()}
-        )
+    summary = shard_summary(staging) if record is not None else None
+    sidecar(output_path).unlink(missing_ok=True)  # it describes the shards being replaced
     replace_dir(staging, output_path)
+    if record is not None:
+        write_provenance(output_path, {**record, "shards": summary, "made_at": utc_now()})
 
     n_shards = len(list(output_path.glob("*.tar")))
     total_dur = sum(c.duration for c in cuts)
@@ -209,7 +209,7 @@ def shard_cuts(
 
 
 def shard_summary(shar_dir: str | Path) -> dict:
-    """What a set of shards holds, for its provenance.json.
+    """What a set of shards holds, for its provenance record.
 
     `cuts_sha256` hashes the sorted (cut id, duration, language) lines, so it identifies
     the content and is the same wherever the same selection is sharded with the same
@@ -226,7 +226,7 @@ def shard_summary(shar_dir: str | Path) -> dict:
                 lines.append(f"{cut['id']}\t{cut['duration']:.4f}\t{lang}")
                 seconds[lang] = seconds.get(lang, 0.0) + cut["duration"]
     files = {}
-    for path in sorted(p for p in shar_dir.iterdir() if p.name != PROVENANCE_FILE):
+    for path in sorted(shar_dir.iterdir()):
         files[path.name] = {"bytes": path.stat().st_size}
         if path.name.startswith("cuts."):
             files[path.name]["sha256"] = sha256_file(path)

@@ -119,7 +119,8 @@ def test_provenance_records_the_manifest_and_what_the_shards_hold(tmp_path):
     assert prov["shards"]["cuts"] == 3
     assert prov["shards"]["hours_by_language"] == {"sinhala": round(18.0 / 3600, 4)}
     files = prov["shards"]["files"]
-    assert sorted(files) == sorted(p.name for p in out.iterdir() if p.name != "provenance.json")
+    assert sorted(files) == sorted(p.name for p in out.iterdir())
+    assert len(CutSet.from_shar(in_dir=str(out))) == 3  # the record does not upset Lhotse
     for name, entry in files.items():
         if name.startswith("cuts."):
             assert entry["sha256"] == hashlib.sha256((out / name).read_bytes()).hexdigest()
