@@ -158,8 +158,11 @@ def test_train_runs_checkpoints_atomically_and_resumes(tmp_path, monkeypatch, ca
     assert [int(r.split(",")[0]) for r in curves[1:]] == [2, 4]
 
     capsys.readouterr()
+    first = _params(tmp_path, base, shars, labels_path, max_updates=4)
     longer = _params(tmp_path, base, shars, labels_path, max_updates=6)
-    # a longer schedule is another config: hand the run folder over deliberately
+    # a longer schedule is another config with its own name (-u6, not -u4): continue the
+    # first run's folder and name deliberately
+    longer = longer.model_copy(update={"run_name": first.run})
     (tmp_path / "out" / RUN_FILE).write_text(json.dumps(run_record(longer)))
     train(longer)
     printed = capsys.readouterr().out

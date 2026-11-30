@@ -487,7 +487,7 @@ class Params(BaseModel):
             self.select.languages,
             self.hours,
             cnn_trains=not self.pretrain.freeze_feature_encoder,
-            n_passes=self.passes,
+            max_updates=self.pretrain.max_updates,
             homogeneous=self.pretrain.language_batching.enabled,
             tag=self.tag,
         )
@@ -501,7 +501,8 @@ class Params(BaseModel):
             "languages": languages_token(self.select.languages),
             "hours": hours_str(self.hours),
             "cnn": "trained" if not self.pretrain.freeze_feature_encoder else "frozen",
-            "passes": f"{round(self.passes, 1):g}",
+            "updates": str(self.pretrain.max_updates),
+            "passes_planned": f"{round(self.passes, 1):g}",
             "batching": "homogeneous" if self.pretrain.language_batching.enabled else "mixed",
             "data": self.data_id,
             **({"tag": self.tag} if self.tag else {}),

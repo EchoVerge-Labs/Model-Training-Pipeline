@@ -6,7 +6,8 @@ the run's one name (Params.run, e.g. wavlm-large-copt-si-ta-200h; see pipeline.c
 which is also its SLSB leaderboard row:
 
   tags       kind=adapted, family, base_model, slsb.model=<run name>, the name's slots (model,
-             method, languages, hours, cnn, passes, batching, data, tag), and a note
+             method, languages, hours, cnn, updates, passes_planned, batching, data, tag), the
+             data.* identity of the data trained on (pipeline.common.data_check), and a note
   params     output_dir, params_commit, the training settings; at the end `trained`
              (start to end), and from `make ckpt` `selected_checkpoint`
   metrics    the training curves (train/*); from `make ckpt` checkpoint_selection/<checkpoint>
@@ -127,7 +128,8 @@ def run_tags(params: Params) -> dict:
         **parts,
         "mlflow.note.content": (
             f"{spec.slsb_name}: {parts['method']} on {parts['hours']} h of {parts['languages']} "
-            f"({params.data_id}), {parts['passes']} passes, CNN {parts['cnn']}, "
+            f"({params.data_id}), {parts['updates']} updates (about {parts['passes_planned']} "
+            f"passes planned), CNN {parts['cnn']}, "
             f"{parts['batching']} batches"
             + (f", tag {params.tag}" if params.tag else "")
             + f". Checkpoints: {params.pretrain.output_dir}."

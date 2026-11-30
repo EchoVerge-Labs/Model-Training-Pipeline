@@ -7,7 +7,7 @@ import json
 import pytest
 import yaml
 
-from pipeline.common.naming import passes_token
+from pipeline.common.naming import updates_token
 from pipeline.common.schema import DataParams, Params, load_params, load_raw_params
 from pipeline.eval.benchmark import (
     frozen_name,
@@ -51,15 +51,25 @@ def test_the_name_is_derived_from_the_config(config, variants, tag, name):
     assert str(params.logs_dir) == f"logs/{name}"
 
 
-def test_passes_show_only_when_not_the_standard_30():
-    assert passes_token(30.0) is None and passes_token(30.22) is None  # 68 updates over 1 h
-    assert (
-        passes_token(60.0) == "p60" and passes_token(10.4) == "p10" and passes_token(0.5) == "p0.5"
-    )
+def test_names_carry_no_pass_count_and_show_a_nonstandard_length_as_updates():
+    assert updates_token(13500, 200) is None and updates_token(6750, 100) is None
+    assert updates_token(68, 1) is None  # 67.5 per hour, rounded
+    assert updates_token(13500, 100) == "u13500"
     p = Params.from_yaml("params-wavlm.yaml")
-    assert round(p.passes) == 30
+    assert "-p" not in p.run
     longer = p.model_copy(update={"pretrain": p.pretrain.model_copy(update={"max_updates": 27000})})
-    assert longer.run == "wavlm-large-copt-si-ta-200h-p60"
+    assert longer.run == "wavlm-large-copt-si-ta-200h-u27000"
+    both = Params.from_yaml("params-xlsr.yaml", [V + "homog.yaml", V + "cnn.yaml"])
+    both = both.model_copy(
+        update={"pretrain": both.pretrain.model_copy(update={"max_updates": 9000})}
+    )
+    assert both.run == "xlsr300m-copt-si-ta-200h-cnn-homog-u9000"
+
+
+@pytest.mark.parametrize("tag", ["p30", "u9000", "v2", "pilot-v3", "p0.5"])
+def test_a_tag_cannot_look_like_a_pass_update_or_version_count(tag):
+    with pytest.raises(ValueError, match="would read as"):
+        Params.from_yaml("params-wavlm.yaml", tag=tag)
 
 
 def test_a_change_the_name_does_not_show_needs_a_tag(tmp_path):
@@ -77,7 +87,7 @@ def test_logging_cadence_and_scaled_warmup_need_no_tag(tmp_path):
             {"pretrain": {"eval_every_updates": 100, "max_updates": 27000, "warmup_updates": 2000}}
         )
     )
-    assert Params.from_yaml("params-wavlm.yaml", [str(overlay)]).run.endswith("-p60")
+    assert Params.from_yaml("params-wavlm.yaml", [str(overlay)]).run.endswith("-u27000")
 
 
 def test_a_tag_must_be_a_plain_lowercase_token():
@@ -125,7 +135,8 @@ def test_the_name_slots_are_the_dagshub_tags():
         "languages": "si-ta",
         "hours": "200",
         "cnn": "trained",
-        "passes": "30",
+        "updates": "13500",
+        "passes_planned": "30",
         "batching": "homogeneous",
         "data": "si-ta-200h",
     }

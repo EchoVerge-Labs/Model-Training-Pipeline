@@ -219,7 +219,7 @@ def test_gradient_accumulation_windows_never_mix_languages(tmp_path):
     base = _make_base(tmp_path)
     log: list[str] = []
     params = _homogeneous_params(tmp_path, base, grad_accum=3, max_updates=8)
-    assert params.run.endswith("-homog")
+    assert "homog" in params.run.split("-")
     assert _run(params, tmp_path, log) == 8
     assert len(log) == 8 * 3
     sched = LanguageSchedule(params.pretrain.language_batching)

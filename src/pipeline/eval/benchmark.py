@@ -11,7 +11,7 @@ This only drives the SLSB-benchmark repository -- its own `slsb run` and its own
    per model in the `slsb-<protocol>` experiment of SLSB-benchmark.mlflow (the leaderboard),
    with kind, family, base model, checkpoint step and hours of continued pre-training. A run's
    row then gets the same name-slot tags as its ssl-pretraining run (method, languages, hours,
-   cnn, passes, batching, data, tag). Without the credentials the results stay local and the
+   cnn, updates, passes_planned, batching, data, tag). Without the credentials the results stay local and the
    exact logging command is printed.
 
   python -m pipeline.eval.benchmark --config params-wavlm.yaml                 # the run

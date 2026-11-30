@@ -106,7 +106,7 @@ Every run has **one name, derived from its config** (`src/pipeline/common/naming
 typed by hand:
 
 ```
-<model>-<method>-si-ta-<hours>h[-cnn][-p<N>][-homog][-<tag>]
+<model>-<method>-si-ta-<hours>h[-cnn][-homog][-u<N>][-<tag>]
 ```
 
 | Slot | Values | From |
@@ -116,9 +116,14 @@ typed by hand:
 | languages | `si-ta` | `select.language_mix` |
 | hours | `200h`, `1h`, `1000h`, … | `select.target_hours` |
 | `cnn` | the CNN feature encoder trains | `pretrain.freeze_feature_encoder: false` |
-| `p<N>` | passes over the data (whole passes), only when not the standard 30 | `max_updates` × `target_batch_seconds` ÷ hours |
 | `homog` | language-homogeneous updates | `pretrain.language_batching.enabled` |
+| `u<N>` | the planned number of updates, only when not the default 67.5 per hour (13,500 at 200 h) | `pretrain.max_updates` |
 | tag | free text, e.g. `smoke` | `TAG=` (or `tag:` in an overlay) |
+
+A name never carries a pass count: it is fixed when the run starts, while the passes a
+checkpoint has made depend on which checkpoint is selected and on the real audio per update.
+The planned passes are a tag on the run (`passes_planned`). A tag may not contain a token that
+reads like a count (`p30`, `u9000`, `v2`).
 
 e.g. `wavlm-large-copt-si-ta-200h`, `hubert-large-copt-si-ta-200h-cnn`,
 `xlsr300m-copt-si-ta-200h-homog`, `hubert-large-lora-si-ta-200h-cnn`,

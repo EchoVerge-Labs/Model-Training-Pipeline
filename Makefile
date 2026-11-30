@@ -43,7 +43,7 @@ else
 endif
 
 # A run's name is derived from its config (pipeline.common.naming):
-#   <model>-<method>-si-ta-<hours>h[-cnn][-p<N>][-homog][-<tag>]   e.g. wavlm-large-copt-si-ta-200h
+#   <model>-<method>-si-ta-<hours>h[-cnn][-homog][-u<N>][-<tag>]   e.g. wavlm-large-copt-si-ta-200h
 # VARIANT= overlays the params file (comma-separated: VARIANT=configs/variants/cnn.yaml,...),
 # TAG= adds a free-text suffix. Pass the SAME MODEL/VARIANT/TAG to every stage of a run.
 VARIANT ?=
