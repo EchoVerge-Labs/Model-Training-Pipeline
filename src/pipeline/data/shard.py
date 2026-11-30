@@ -4,6 +4,7 @@ import argparse
 import json
 import math
 import random
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -144,10 +145,25 @@ def concatenate_short_cuts(cuts: "CutSet", min_sec: float, target_sec: float) ->
     return CutSet.from_cuts(long_enough)
 
 
-def shard_cuts(cuts: "CutSet", output_dir: str, shard_size: int, audio_format: str):
-    """Write CutSet to Shar tarballs."""
+def shard_cuts(
+    cuts: "CutSet",
+    output_dir: str,
+    shard_size: int,
+    audio_format: str,
+    languages: list[str] | None = None,
+):
+    """Write CutSet to Shar tarballs in output_dir, replacing whatever was there.
+
+    The shards are written to a sibling `<output_dir>.tmp` and swapped in only once they
+    are complete (and, given `languages`, checked). Writing straight into an existing
+    folder would leave an older, larger set's extra shards in place, and training reads
+    every shard in the folder.
+    """
     output_path = Path(output_dir)
-    output_path.mkdir(parents=True, exist_ok=True)
+    staging = output_path.with_name(output_path.name + ".tmp")
+    if staging.exists():
+        shutil.rmtree(staging)  # left by an interrupted run
+    staging.mkdir(parents=True)
 
     # Merged cuts are MixedCuts, which SharWriter can't write (they have no single
     # `recording`). Render each to a temp audio file, giving a plain single-recording
@@ -155,7 +171,7 @@ def shard_cuts(cuts: "CutSet", output_dir: str, shard_size: int, audio_format: s
     with (
         tempfile.TemporaryDirectory(prefix="shar-concat-") as scratch,
         SharWriter(
-            output_dir=str(output_path),
+            output_dir=str(staging),
             shard_size=shard_size,
             fields={"recording": audio_format},
         ) as writer,
@@ -167,10 +183,28 @@ def shard_cuts(cuts: "CutSet", output_dir: str, shard_size: int, audio_format: s
                 )
             writer.write(cut)
 
-    # Count shards
+    if languages is not None:
+        check_shard_languages(str(staging), languages)
+    replace_dir(staging, output_path)
+
     n_shards = len(list(output_path.glob("*.tar")))
     total_dur = sum(c.duration for c in cuts)
     print(f"Wrote {n_shards} shards, {len(cuts)} cuts, {total_dur / 3600:.1f}h total")
+
+
+def replace_dir(new: Path, target: Path) -> None:
+    """Put the finished folder `new` at `target`, removing any previous `target`.
+
+    The old folder is first renamed aside, so at no point does `target` hold a mix of
+    old and new files."""
+    old = target.with_name(target.name + ".old")
+    if old.exists():
+        shutil.rmtree(old)
+    if target.exists():
+        target.rename(old)
+    new.rename(target)
+    if old.exists():
+        shutil.rmtree(old)
 
 
 def check_manifest_languages(manifest: Path, languages: list[str]) -> int:
@@ -245,7 +279,7 @@ def main():
         )
     print(f"Longest cut: {longest:.1f}s")
 
-    shard_cuts(cuts, cfg.output_dir, cfg.shard_size, cfg.format)
+    shard_cuts(cuts, cfg.output_dir, cfg.shard_size, cfg.format, languages)
     n = check_shard_languages(cfg.output_dir, languages)
     print(f"Verified: all {n} cuts in {cfg.output_dir} are {'/'.join(languages)}")
 

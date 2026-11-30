@@ -73,6 +73,34 @@ def test_manifest_to_cuts_to_shar_round_trip(tmp_path):
     assert all(c.load_audio().shape[-1] > 0 for c in back)
 
 
+def test_resharding_replaces_the_previous_shards(tmp_path):
+    """A smaller re-shard must not leave the earlier set's extra shards behind."""
+    manifest, raw = _make(
+        tmp_path, [(f"c{i}", f"Sinhala/drama/vid{i}/c.wav", 6.0, f"src{i}") for i in range(3)]
+    )
+    cuts = load_manifest_as_cuts(str(manifest), str(raw))
+    out = tmp_path / "shars" / "si-1h"
+    shard_cuts(cuts, str(out), shard_size=1, audio_format="flac", languages=["sinhala"])
+    assert len(list(out.glob("cuts.*.jsonl.gz"))) == 3
+
+    shard_cuts(cuts.subset(first=1), str(out), shard_size=1, audio_format="flac")
+    assert len(list(out.glob("cuts.*.jsonl.gz"))) == 1
+    assert [c.id for c in CutSet.from_shar(in_dir=str(out))] == ["c0"]
+    assert sorted(p.name for p in out.parent.iterdir()) == ["si-1h"]  # no .tmp / .old left
+
+
+def test_shards_in_the_wrong_language_never_replace_a_good_set(tmp_path):
+    manifest, raw = _make(tmp_path, [("a", "Sinhala/drama/vidA/a.wav", 6.0, "src")])
+    cuts = load_manifest_as_cuts(str(manifest), str(raw))
+    out = tmp_path / "shars" / "si-1h"
+    shard_cuts(cuts, str(out), shard_size=1, audio_format="flac", languages=["sinhala"])
+    before = sorted(p.name for p in out.iterdir())
+
+    with pytest.raises(ValueError, match="expected only"):
+        shard_cuts(cuts, str(out), shard_size=1, audio_format="flac", languages=["tamil"])
+    assert sorted(p.name for p in out.iterdir()) == before
+
+
 def test_repeated_clip_id_is_an_error(tmp_path):
     manifest, raw = _make(
         tmp_path,
