@@ -1,5 +1,6 @@
 """shard: manifest -> cuts -> Lhotse Shar, on synthetic audio (needs lhotse)."""
 
+import hashlib
 import json
 
 import numpy as np
@@ -9,6 +10,7 @@ pytest.importorskip("lhotse")
 import soundfile as sf
 from lhotse import CutSet
 
+from pipeline.common.provenance import manifest_record, read_provenance
 from pipeline.data.shard import (
     concatenate_short_cuts,
     load_manifest_as_cuts,
@@ -99,6 +101,33 @@ def test_shards_in_the_wrong_language_never_replace_a_good_set(tmp_path):
     with pytest.raises(ValueError, match="expected only"):
         shard_cuts(cuts, str(out), shard_size=1, audio_format="flac", languages=["tamil"])
     assert sorted(p.name for p in out.iterdir()) == before
+
+
+def test_provenance_records_the_manifest_and_what_the_shards_hold(tmp_path):
+    manifest, raw = _make(
+        tmp_path, [(f"c{i}", f"Sinhala/drama/vid{i}/c.wav", 6.0, f"src{i}") for i in range(3)]
+    )
+    cuts = load_manifest_as_cuts(str(manifest), str(raw))
+    record = {"data_id": "si-1h", "manifest": manifest_record(manifest)}
+    out = tmp_path / "shars" / "si-1h"
+    shard_cuts(cuts, str(out), shard_size=2, audio_format="flac", record=record)
+
+    prov = read_provenance(out)
+    assert prov["data_id"] == "si-1h"
+    assert prov["manifest"]["sha256"] == hashlib.sha256(manifest.read_bytes()).hexdigest()
+    assert prov["manifest"]["clips"] == 3
+    assert prov["shards"]["cuts"] == 3
+    assert prov["shards"]["hours_by_language"] == {"sinhala": round(18.0 / 3600, 4)}
+    files = prov["shards"]["files"]
+    assert sorted(files) == sorted(p.name for p in out.iterdir() if p.name != "provenance.json")
+    for name, entry in files.items():
+        if name.startswith("cuts."):
+            assert entry["sha256"] == hashlib.sha256((out / name).read_bytes()).hexdigest()
+
+    # The content hash identifies the data, so re-sharding the same cuts reproduces it.
+    again = tmp_path / "again" / "si-1h"
+    shard_cuts(cuts, str(again), shard_size=2, audio_format="flac", record=record)
+    assert read_provenance(again)["shards"]["cuts_sha256"] == prov["shards"]["cuts_sha256"]
 
 
 def test_repeated_clip_id_is_an_error(tmp_path):

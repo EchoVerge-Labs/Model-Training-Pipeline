@@ -1,6 +1,7 @@
 """Shard WAV files into Lhotse Shar tarballs for efficient training IO."""
 
 import argparse
+import gzip
 import json
 import math
 import random
@@ -9,6 +10,15 @@ import sys
 import tempfile
 from pathlib import Path
 
+from pipeline.common.provenance import (
+    PROVENANCE_FILE,
+    code_version,
+    manifest_record,
+    sha256_file,
+    sha256_text,
+    utc_now,
+    write_provenance,
+)
 from pipeline.common.schema import DataParams, add_data_args, variants_arg
 
 try:
@@ -151,13 +161,15 @@ def shard_cuts(
     shard_size: int,
     audio_format: str,
     languages: list[str] | None = None,
+    record: dict | None = None,
 ):
     """Write CutSet to Shar tarballs in output_dir, replacing whatever was there.
 
     The shards are written to a sibling `<output_dir>.tmp` and swapped in only once they
     are complete (and, given `languages`, checked). Writing straight into an existing
     folder would leave an older, larger set's extra shards in place, and training reads
-    every shard in the folder.
+    every shard in the folder. Given `record` (what the shards were made from), a
+    provenance.json describing them is written inside the folder before the swap.
     """
     output_path = Path(output_dir)
     staging = output_path.with_name(output_path.name + ".tmp")
@@ -185,11 +197,46 @@ def shard_cuts(
 
     if languages is not None:
         check_shard_languages(str(staging), languages)
+    if record is not None:
+        write_provenance(
+            staging, {**record, "shards": shard_summary(staging), "made_at": utc_now()}
+        )
     replace_dir(staging, output_path)
 
     n_shards = len(list(output_path.glob("*.tar")))
     total_dur = sum(c.duration for c in cuts)
     print(f"Wrote {n_shards} shards, {len(cuts)} cuts, {total_dur / 3600:.1f}h total")
+
+
+def shard_summary(shar_dir: str | Path) -> dict:
+    """What a set of shards holds, for its provenance.json.
+
+    `cuts_sha256` hashes the sorted (cut id, duration, language) lines, so it identifies
+    the content and is the same wherever the same selection is sharded with the same
+    settings; the per-file sha256 values (gzip headers carry a timestamp) only check
+    that this copy is intact.
+    """
+    shar_dir = Path(shar_dir)
+    lines, seconds = [], {}
+    for cuts_file in sorted(shar_dir.glob("cuts.*.jsonl.gz")):
+        with gzip.open(cuts_file, "rt", encoding="utf-8") as f:
+            for line in f:
+                cut = json.loads(line)
+                lang = str((cut.get("custom") or {}).get("language", "unknown")).lower()
+                lines.append(f"{cut['id']}\t{cut['duration']:.4f}\t{lang}")
+                seconds[lang] = seconds.get(lang, 0.0) + cut["duration"]
+    files = {}
+    for path in sorted(p for p in shar_dir.iterdir() if p.name != PROVENANCE_FILE):
+        files[path.name] = {"bytes": path.stat().st_size}
+        if path.name.startswith("cuts."):
+            files[path.name]["sha256"] = sha256_file(path)
+    return {
+        "cuts": len(lines),
+        "hours": round(sum(seconds.values()) / 3600, 4),
+        "hours_by_language": {k: round(v / 3600, 4) for k, v in sorted(seconds.items())},
+        "cuts_sha256": sha256_text("\n".join(sorted(lines)) + "\n"),
+        "files": files,
+    }
 
 
 def replace_dir(new: Path, target: Path) -> None:
@@ -225,8 +272,6 @@ def check_manifest_languages(manifest: Path, languages: list[str]) -> int:
 
 def check_shard_languages(shar_dir: str, languages: list[str]) -> int:
     """Raise if any cut in the shards (or none at all) is in another language."""
-    import gzip
-
     n, foreign = 0, {}
     for cuts_file in sorted(Path(shar_dir).glob("cuts.*.jsonl.gz")):
         with gzip.open(cuts_file, "rt", encoding="utf-8") as f:
@@ -279,7 +324,14 @@ def main():
         )
     print(f"Longest cut: {longest:.1f}s")
 
-    shard_cuts(cuts, cfg.output_dir, cfg.shard_size, cfg.format, languages)
+    record = {
+        "data_id": params.data_id,
+        "manifest": manifest_record(manifest),
+        "select_seed": params.select.seed,
+        "shard_params": cfg.model_dump(exclude={"output_dir"}),
+        "code": code_version(),
+    }
+    shard_cuts(cuts, cfg.output_dir, cfg.shard_size, cfg.format, languages, record)
     n = check_shard_languages(cfg.output_dir, languages)
     print(f"Verified: all {n} cuts in {cfg.output_dir} are {'/'.join(languages)}")
 
