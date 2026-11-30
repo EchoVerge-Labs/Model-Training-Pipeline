@@ -315,12 +315,13 @@ def train(
     device = get_device(local_rank, device)
     torch.cuda.set_per_process_memory_fraction(cfg.max_gpu_memory_fraction, device)
 
-    # models/<run>/run.json: this folder is this config's, or the run stops here.
-    claim_run_folder(params, write=local_rank == 0)
+    # Checked before the run folder is claimed, so a refused start leaves nothing behind.
     # The shards must be the data the config names: checked on every rank, since each node
     # reads its own copy. (A test that injects a dataloader reads nothing from disk.)
     data_tags = check_training_data(params) if dataloader is None else {}
     require_committed_code()  # no run on code no commit could reproduce (ALLOW_DIRTY=1)
+    # models/<run>/run.json: this folder is this config's, or the run stops here.
+    claim_run_folder(params, write=local_rank == 0)
 
     # ── Output dir + resume ──
     output_dir = Path(cfg.output_dir)
