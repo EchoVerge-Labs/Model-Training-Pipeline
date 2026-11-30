@@ -93,8 +93,8 @@ snapshot:  ## pull catalog from Google Sheet
 index:  ## index every wav on the Drive mount (relpath + size)
 	$(PYTHON) -m pipeline.data.drive_index --config $(DATA_CONFIG)
 
-select:  ## select the training subset (needs `make index` first)
-	$(PYTHON) -m pipeline.data.select --config $(DATA_CONFIG) $(RUN_ARGS)
+select:  ## select the training subset (needs `make index` first; FORCE=1 to replace a different selection)
+	$(PYTHON) -m pipeline.data.select --config $(DATA_CONFIG) $(RUN_ARGS) $(if $(FORCE),--force)
 
 pull:  ## copy the selected clips from the Drive mount to data/raw/
 	$(PYTHON) -m pipeline.data.materialise --config $(DATA_CONFIG) $(RUN_ARGS)

@@ -179,6 +179,27 @@ def test_select_refuses_to_overwrite_a_different_selection(tmp_path, monkeypatch
         claim_manifest_dir(changed)
 
 
+def test_select_refuses_to_replace_a_manifest_even_with_the_same_settings(tmp_path, monkeypatch):
+    """A newer catalog with the same settings selects other clips: the manifest itself is
+    compared, not only the settings."""
+    from pipeline.data.select import SELECTION_FILE, claim_manifest_dir
+
+    monkeypatch.chdir(tmp_path)
+    d = DataParams.from_yaml(str(_repo("params-data.yaml")))
+    manifest_dir = tmp_path / d.select.manifest_dir
+    manifest_dir.mkdir(parents=True)
+    (manifest_dir / "train.jsonl").write_text('{"id": "a"}\n')
+
+    claim_manifest_dir(d, {"train.jsonl": '{"id": "a"}\n'})  # the same content: fine
+    with pytest.raises(SystemExit, match="train.jsonl would change"):
+        claim_manifest_dir(d, {"train.jsonl": '{"id": "b"}\n'})
+
+    claim_manifest_dir(d, {"train.jsonl": '{"id": "b"}\n'}, force=True)
+    record = json.loads((manifest_dir / SELECTION_FILE).read_text())
+    assert set(record["manifests"]) == {"train.jsonl"}
+    assert "catalog_sha256" in record
+
+
 def test_fit_kmeans_never_overwrites_an_existing_model(tmp_path, monkeypatch):
     import sys
 

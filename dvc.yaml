@@ -41,13 +41,18 @@ stages:
     params:
       - params-data.yaml:
           - select
+    # persist: DVC would otherwise delete these before re-running select, and select.py
+    # needs to see the existing selection to refuse replacing it with a different one.
     outs:
       - data/manifests/si-ta-200h/train.jsonl:
           cache: false
+          persist: true
       - data/manifests/si-ta-200h/dev.jsonl:
           cache: false
+          persist: true
       - data/manifests/si-ta-200h/selection.json:
           cache: false
+          persist: true
       - reports/data/si-ta-200h/selection_report.md:
           cache: false
       - reports/data/si-ta-200h/unresolved_clips.csv:

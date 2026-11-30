@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pipeline.common.naming import fingerprint
+from pipeline.common.provenance import sha256_file, sha256_text
 from pipeline.common.schema import DataParams, add_data_args, variants_arg
 from pipeline.data.drive_index import load_index
 
@@ -260,27 +261,33 @@ SELECTION_FILE = "selection.json"
 def write_manifest(segments: list[Segment], path: Path):
     """Write a simple JSONL manifest (Lhotse-compatible structure)."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(manifest_text(segments), encoding="utf-8")
+
+
+def manifest_text(segments: list[Segment]) -> str:
+    """The manifest's JSONL content, one clip per line."""
     ids: set[str] = set()
-    with open(path, "w", encoding="utf-8") as f:
-        for s in segments:
-            if not s.relpath:
-                raise ValueError(f"{s.filename}: no resolved Drive path -- run resolve_paths first")
-            if s.clip_id in ids:
-                raise ValueError(f"duplicate clip id {s.clip_id} for {s.relpath}")
-            ids.add(s.clip_id)
-            entry = {
-                "id": s.clip_id,
-                "filename": s.relpath,  # path under drive_root and under data/raw
-                "name_in_drive": s.filename,
-                "language": s.language,
-                "duration": s.duration_seconds,
-                "genre": s.genre,
-                "speaking_style": s.speaking_style,
-                "language_formality": s.language_formality,
-                "code_switching": s.code_switching,
-                "channel_id": s.channel_id,
-            }
-            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    lines = []
+    for s in segments:
+        if not s.relpath:
+            raise ValueError(f"{s.filename}: no resolved Drive path -- run resolve_paths first")
+        if s.clip_id in ids:
+            raise ValueError(f"duplicate clip id {s.clip_id} for {s.relpath}")
+        ids.add(s.clip_id)
+        entry = {
+            "id": s.clip_id,
+            "filename": s.relpath,  # path under drive_root and under data/raw
+            "name_in_drive": s.filename,
+            "language": s.language,
+            "duration": s.duration_seconds,
+            "genre": s.genre,
+            "speaking_style": s.speaking_style,
+            "language_formality": s.language_formality,
+            "code_switching": s.code_switching,
+            "channel_id": s.channel_id,
+        }
+        lines.append(json.dumps(entry, ensure_ascii=False) + "\n")
+    return "".join(lines)
 
 
 def _top_sources(segments: list[Segment], n: int) -> list[dict]:
@@ -430,25 +437,57 @@ def selection_record(params: DataParams) -> dict:
     return {"data_id": params.data_id, "fingerprint": fingerprint(config), "select": config}
 
 
-def claim_manifest_dir(params: DataParams) -> None:
-    """Refuse to overwrite a selection made with different settings under the same data id."""
-    path = Path(params.select.manifest_dir) / SELECTION_FILE
+def claim_manifest_dir(
+    params: DataParams, manifests: dict[str, str] | None = None, force: bool = False
+) -> None:
+    """Refuse to replace a selection under the same data id with a different one.
+
+    Two checks, because either can catch a change the other misses: the settings
+    fingerprint in selection.json, and the content of each manifest already on disk.
+    The second matters because a newer catalog with the same settings selects different
+    clips (that is how a second, different "si-ta-200h" was made). `manifests` maps file
+    names (train.jsonl, dev.jsonl) to the content about to be written; `force` replaces
+    the selection anyway.
+    """
+    manifest_dir = Path(params.select.manifest_dir)
+    path = manifest_dir / SELECTION_FILE
+    manifests = manifests or {}
     record = selection_record(params)
+    catalog = Path(params.select.catalog_path)
+    record["catalog_sha256"] = sha256_file(catalog) if catalog.is_file() else None
+    record["manifests"] = {name: sha256_text(text) for name, text in manifests.items()}
+
+    problems = []
     if path.exists():
         found = json.loads(path.read_text())
         if found.get("fingerprint") != record["fingerprint"]:
+            problems.append(f"it was made with other settings ({found.get('select')})")
+    for name, text in manifests.items():
+        existing = manifest_dir / name
+        if existing.is_file() and sha256_file(existing) != sha256_text(text):
+            problems.append(f"{name} would change (the catalog or the Drive index differ)")
+    if problems:
+        if not force:
             sys.exit(
-                f"ERROR: {path.parent} holds a selection made with other settings "
-                f"({found.get('select')}). A different selection needs its own data id: "
-                f"give the run a tag."
+                f"ERROR: {manifest_dir} already holds a different selection: "
+                f"{'; '.join(problems)}. A different selection needs its own data id: give "
+                f"it a tag. To replace this one on purpose, run `make select FORCE=1`."
             )
-    path.parent.mkdir(parents=True, exist_ok=True)
+        print(
+            f"WARNING: replacing the selection in {manifest_dir} (--force): {'; '.join(problems)}"
+        )
+    manifest_dir.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(record, indent=2) + "\n")
 
 
 def main():
     parser = argparse.ArgumentParser()
     add_data_args(parser)
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="replace an existing, different selection under the same data id",
+    )
     args = parser.parse_args()
 
     params = DataParams.from_yaml(args.config, variants_arg(args.variant), args.tag)
@@ -510,9 +549,10 @@ def main():
     train, holdout = select(segments, cfg, blocklist)
 
     manifest_dir = Path(cfg.manifest_dir)
-    claim_manifest_dir(params)
-    write_manifest(train, manifest_dir / "train.jsonl")
-    write_manifest(holdout, manifest_dir / "dev.jsonl")
+    manifests = {"train.jsonl": manifest_text(train), "dev.jsonl": manifest_text(holdout)}
+    claim_manifest_dir(params, manifests, force=args.force)
+    for name, text in manifests.items():
+        (manifest_dir / name).write_text(text, encoding="utf-8")
     write_report(
         train,
         holdout,
