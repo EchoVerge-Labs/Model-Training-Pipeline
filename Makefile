@@ -99,8 +99,8 @@ select:  ## select the training subset (needs `make index` first; FORCE=1 to rep
 pull:  ## copy the selected clips from the Drive mount to data/raw/
 	$(PYTHON) -m pipeline.data.materialise --config $(DATA_CONFIG) $(RUN_ARGS)
 
-shard:  ## shard WAVs into Lhotse Shar tarballs
-	$(PYTHON) -m pipeline.data.shard --config $(DATA_CONFIG) $(RUN_ARGS)
+shard:  ## shard WAVs into Lhotse Shar tarballs (skipped when up to date; FORCE=1 to rebuild)
+	$(PYTHON) -m pipeline.data.shard --config $(DATA_CONFIG) $(RUN_ARGS) $(if $(FORCE),--force)
 
 fit-kmeans:  ## fit k-means on layer features of MODEL's base model -> models/kmeans/ (FORCE=1 to refit)
 	$(REQUIRE_MODEL)

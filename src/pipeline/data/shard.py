@@ -13,6 +13,7 @@ from pathlib import Path
 from pipeline.common.provenance import (
     code_version,
     manifest_record,
+    read_provenance,
     sha256_file,
     sha256_text,
     sidecar,
@@ -239,6 +240,23 @@ def shard_summary(shar_dir: str | Path) -> dict:
     }
 
 
+def shards_up_to_date(shar_dir: str | Path, manifest: Path, settings: dict) -> bool:
+    """True if shar_dir holds intact shards made from this manifest with these settings, so
+    sharding again would only reproduce them (it takes hours for a 200 h selection)."""
+    from pipeline.common.data_check import check_shards
+
+    prov = read_provenance(shar_dir)
+    if prov is None or not Path(shar_dir).is_dir():
+        return False
+    if any(prov.get(key) != value for key, value in settings.items()):
+        return False
+    try:
+        check_shards(shar_dir, manifest)  # made from this manifest, files unchanged
+    except SystemExit:
+        return False
+    return True
+
+
 def replace_dir(new: Path, target: Path) -> None:
     """Put the finished folder `new` at `target`, removing any previous `target`.
 
@@ -296,12 +314,20 @@ def main():
 
     parser = argparse.ArgumentParser()
     add_data_args(parser)
+    parser.add_argument("--force", action="store_true", help="rebuild shards that are up to date")
     args = parser.parse_args()
 
     params = DataParams.from_yaml(args.config, variants_arg(args.variant), args.tag)
     cfg = params.shard
     languages = params.select.languages
     manifest = Path(params.select.manifest_dir) / "train.jsonl"
+    settings = {
+        "select_seed": params.select.seed,
+        "shard_params": cfg.model_dump(exclude={"output_dir"}),
+    }
+    if not args.force and shards_up_to_date(cfg.output_dir, manifest, settings):
+        print(f"{cfg.output_dir} is up to date with {manifest}; nothing to do (FORCE=1 rebuilds)")
+        return
     print(f"Sharding {params.data_id}: {manifest} -> {cfg.output_dir}")
     check_manifest_languages(manifest, languages)
 
@@ -327,8 +353,7 @@ def main():
     record = {
         "data_id": params.data_id,
         "manifest": manifest_record(manifest),
-        "select_seed": params.select.seed,
-        "shard_params": cfg.model_dump(exclude={"output_dir"}),
+        **settings,
         "code": code_version(),
     }
     shard_cuts(cuts, cfg.output_dir, cfg.shard_size, cfg.format, languages, record)

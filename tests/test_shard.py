@@ -205,3 +205,25 @@ def test_shuffle_is_seeded_and_mixes_sources_without_losing_clips(tmp_path):
     assert [c.id for c in shuffled] != [c.id for c in shuffle_cuts(cuts, seed=8)]
     first_shard = [c.custom["channel_id"] for c in list(shuffled)[:8]]
     assert set(first_shard) == {"srcA", "srcB"}  # no longer one source per shard
+
+
+def test_shards_are_up_to_date_only_for_the_same_manifest_settings_and_files(tmp_path):
+    from pipeline.data.shard import shards_up_to_date
+
+    manifest, raw = _make(
+        tmp_path, [(f"c{i}", f"Sinhala/drama/vid{i}/c.wav", 6.0, f"src{i}") for i in range(3)]
+    )
+    cuts = load_manifest_as_cuts(str(manifest), str(raw))
+    settings = {"select_seed": 1, "shard_params": {"shard_size": 2}}
+    out = tmp_path / "shars" / "si-1h"
+    assert not shards_up_to_date(out, manifest, settings)  # nothing there yet
+    record = {"data_id": "si-1h", "manifest": manifest_record(manifest), **settings}
+    shard_cuts(cuts, str(out), shard_size=2, audio_format="flac", record=record)
+
+    assert shards_up_to_date(out, manifest, settings)
+    assert not shards_up_to_date(out, manifest, {**settings, "select_seed": 2})
+    manifest.write_text(manifest.read_text() + "\n")
+    assert not shards_up_to_date(out, manifest, settings)  # another manifest
+    manifest.write_text(manifest.read_text()[:-1])
+    next(out.glob("cuts.*.jsonl.gz")).unlink()
+    assert not shards_up_to_date(out, manifest, settings)  # a shard went missing
