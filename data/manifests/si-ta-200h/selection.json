@@ -19,5 +19,7 @@
     "train.jsonl": "541844a6b73c563f55a44631b004a0fbfff211f7e93901d696e8d270846b205a",
     "dev.jsonl": "a7fd36bdf6af6bccdff48048ac9ef2ca044e3195eed7cb475b1d0f1226e57591"
   },
-  "note": "Recorded after the fact for the selection made at commit ed9bd5a (train.jsonl md5 065c4390), with the same settings as above. The catalog it was made from was not kept, so its hash is unknown."
+  "note": "Recorded after the fact for the selection made at commit ed9bd5a (train.jsonl md5 065c4390), with the same settings as above. The catalog and Drive index it was made from are known only by the md5 values the select stage's dvc.lock entry recorded (dvc.lock at 1d3fa6e); their sha256 is unknown. This is the selection every run after 2026-12-01 trains on.",
+  "catalog_md5": "c4a9926fdd1f20100726d0a85e9e5090",
+  "drive_index_md5": "8f0da4efecb151e3356ce5b9eaf50456"
 }

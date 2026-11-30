@@ -414,8 +414,14 @@ than letting their optimizers diverge).
 `params-mhubert147.yaml`); `dvc repro` runs whatever is stale. The other four models
 are driven by `make`, not DVC — there is no `dvc-<model>.yaml`. `pipeline.eval.benchmark` bridges
 slsb's real output filename (`results_<upstream-with-/-as-__>.json`) to the fixed `metrics.json`
-path `dvc.yaml` and `report.py` expect. `dvc.lock` may be stale after config renames — **don't
-`dvc repro` blindly**, as it can retrain for hours.
+path `dvc.yaml` and `report.py` expect. **Don't `dvc repro` blindly**, as it can retrain for
+hours.
+
+There is no `dvc.lock` until a stage is run (or `dvc commit`ted) with the current layout: the old
+one described pre-refactor paths and was removed rather than rewritten, because DVC would have
+recorded today's catalog as the source of the existing selection. The selection every run uses,
+`si-ta-200h` (193.63 h), is fixed by its committed manifests and `selection.json`, which records
+the catalog's md5 from the original lock; `make select` refuses to replace it.
 
 ## Testing
 
