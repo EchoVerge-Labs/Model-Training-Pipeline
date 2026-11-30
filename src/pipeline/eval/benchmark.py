@@ -18,7 +18,7 @@ This only drives the SLSB-benchmark repository -- its own `slsb run` and its own
   python -m pipeline.eval.benchmark --config params-wavlm.yaml --variant configs/variants/cnn.yaml
   python -m pipeline.eval.benchmark --config params-wavlm.yaml --frozen        # its base model
   python -m pipeline.eval.benchmark --config params-wavlm.yaml \\
-      --upstream models/wavlm-large-copt-si-ta-200h/checkpoint-9000 --name <row name>
+      --upstream models/wavlm-large-copt-si-ta-200h-v2/checkpoint-9000 --name <row name>
 
 By default it benchmarks the run's selected checkpoint (models/<run>/selected) under the run's
 name into reports/<run>/bench/. --frozen benchmarks the model's base as its frozen row (e.g.

@@ -1,6 +1,6 @@
 """One name per run, derived from its config.
 
-    <model>-<method>-<languages>-<hours>h[-cnn][-homog][-u<N>][-<tag>]
+    <model>-<method>-<languages>-<hours>h[-cnn][-homog][-u<N>]-v<N>[-<tag>]
 
   model      the model's name on the SLSB leaderboard (wavlm-large, xlsr300m, ...)
   method     copt | adapter | lora | gclora                    (pretrain.pecopt.method)
@@ -10,6 +10,7 @@
   homog      language-homogeneous updates                      (pretrain.language_batching)
   u<N>       the planned number of updates (pretrain.max_updates), only when it is not the
              default of 67.5 per hour (13,500 at 200 h, 6,750 at 100 h)
+  v<N>       the pipeline version (VERSION below), always shown
   tag        free text for anything the tokens above do not show (e.g. smoke)
 
 A name is fixed when the run starts, so it carries only what is known then. It never
@@ -38,6 +39,11 @@ METHOD_TOKENS = {
     "lora": "lora",
     "gc_lora": "gclora",
 }
+# The pipeline version: bump it in any commit that changes what training computes without a
+# config change showing it (a fixed trainer bug, a new default), so runs made by different
+# code never share a name or a run folder. 1: the branches before the unified pipeline (the
+# released -p<N> models). 2: the unified pipeline on main.
+VERSION = 2
 DEFAULT_UPDATES_PER_HOUR = 67.5  # 13,500 updates at 200 h: about 30 planned passes
 TAG_RE = re.compile(r"[a-z0-9]+(?:[.-][a-z0-9]+)*")
 # Tokens a tag may not contain, so a tag can never read as a pass, update or version count.
@@ -112,6 +118,7 @@ def run_name(
     u = updates_token(max_updates, hours)
     if u:
         tokens.append(u)
+    tokens.append(f"v{VERSION}")
     if tag:
         tokens.append(tag)
     return "-".join(tokens)

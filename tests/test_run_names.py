@@ -22,24 +22,24 @@ V = "configs/variants/"
 @pytest.mark.parametrize(
     ("config", "variants", "tag", "name"),
     [
-        ("params-wavlm.yaml", [], None, "wavlm-large-copt-si-ta-200h"),
-        ("params-hubert.yaml", [], None, "hubert-large-copt-si-ta-200h"),
-        ("params-mhubert147.yaml", [], None, "mhubert147-copt-si-ta-200h"),
-        ("params-xlsr.yaml", [], None, "xlsr300m-copt-si-ta-200h"),
-        ("params-wav2vec2.yaml", [], None, "wav2vec2-large-lv60-copt-si-ta-200h"),
-        ("params-hubert.yaml", ["cnn.yaml"], None, "hubert-large-copt-si-ta-200h-cnn"),
-        ("params-xlsr.yaml", ["homog.yaml"], None, "xlsr300m-copt-si-ta-200h-homog"),
+        ("params-wavlm.yaml", [], None, "wavlm-large-copt-si-ta-200h-v2"),
+        ("params-hubert.yaml", [], None, "hubert-large-copt-si-ta-200h-v2"),
+        ("params-mhubert147.yaml", [], None, "mhubert147-copt-si-ta-200h-v2"),
+        ("params-xlsr.yaml", [], None, "xlsr300m-copt-si-ta-200h-v2"),
+        ("params-wav2vec2.yaml", [], None, "wav2vec2-large-lv60-copt-si-ta-200h-v2"),
+        ("params-hubert.yaml", ["cnn.yaml"], None, "hubert-large-copt-si-ta-200h-cnn-v2"),
+        ("params-xlsr.yaml", ["homog.yaml"], None, "xlsr300m-copt-si-ta-200h-homog-v2"),
         (
             "params-wavlm.yaml",
             ["homog.yaml", "cnn.yaml"],
             None,
-            "wavlm-large-copt-si-ta-200h-cnn-homog",
+            "wavlm-large-copt-si-ta-200h-cnn-homog-v2",
         ),
-        ("params-hubert.yaml", ["lora.yaml"], None, "hubert-large-lora-si-ta-200h"),
-        ("params-mhubert147.yaml", ["adapter.yaml"], None, "mhubert147-adapter-si-ta-200h"),
-        ("params-xlsr.yaml", ["gclora.yaml"], "r16", "xlsr300m-gclora-si-ta-200h-r16"),
-        ("params-wavlm.yaml", ["smoke-1h.yaml"], None, "wavlm-large-copt-si-ta-1h-smoke"),
-        ("params-xlsr.yaml", ["smoke-1h.yaml"], None, "xlsr300m-copt-si-ta-1h-smoke"),
+        ("params-hubert.yaml", ["lora.yaml"], None, "hubert-large-lora-si-ta-200h-v2"),
+        ("params-mhubert147.yaml", ["adapter.yaml"], None, "mhubert147-adapter-si-ta-200h-v2"),
+        ("params-xlsr.yaml", ["gclora.yaml"], "r16", "xlsr300m-gclora-si-ta-200h-v2-r16"),
+        ("params-wavlm.yaml", ["smoke-1h.yaml"], None, "wavlm-large-copt-si-ta-1h-v2-smoke"),
+        ("params-xlsr.yaml", ["smoke-1h.yaml"], None, "xlsr300m-copt-si-ta-1h-v2-smoke"),
     ],
 )
 def test_the_name_is_derived_from_the_config(config, variants, tag, name):
@@ -58,12 +58,12 @@ def test_names_carry_no_pass_count_and_show_a_nonstandard_length_as_updates():
     p = Params.from_yaml("params-wavlm.yaml")
     assert "-p" not in p.run
     longer = p.model_copy(update={"pretrain": p.pretrain.model_copy(update={"max_updates": 27000})})
-    assert longer.run == "wavlm-large-copt-si-ta-200h-u27000"
+    assert longer.run == "wavlm-large-copt-si-ta-200h-u27000-v2"
     both = Params.from_yaml("params-xlsr.yaml", [V + "homog.yaml", V + "cnn.yaml"])
     both = both.model_copy(
         update={"pretrain": both.pretrain.model_copy(update={"max_updates": 9000})}
     )
-    assert both.run == "xlsr300m-copt-si-ta-200h-cnn-homog-u9000"
+    assert both.run == "xlsr300m-copt-si-ta-200h-cnn-homog-u9000-v2"
 
 
 @pytest.mark.parametrize("tag", ["p30", "u9000", "v2", "pilot-v3", "p0.5"])
@@ -87,7 +87,7 @@ def test_logging_cadence_and_scaled_warmup_need_no_tag(tmp_path):
             {"pretrain": {"eval_every_updates": 100, "max_updates": 27000, "warmup_updates": 2000}}
         )
     )
-    assert Params.from_yaml("params-wavlm.yaml", [str(overlay)]).run.endswith("-u27000")
+    assert Params.from_yaml("params-wavlm.yaml", [str(overlay)]).run.endswith("-u27000-v2")
 
 
 def test_a_tag_must_be_a_plain_lowercase_token():
@@ -138,6 +138,7 @@ def test_the_name_slots_are_the_dagshub_tags():
         "updates": "13500",
         "passes_planned": "30",
         "batching": "homogeneous",
+        "version": "2",
         "data": "si-ta-200h",
     }
 
@@ -163,6 +164,23 @@ def test_a_run_folder_belongs_to_one_config(tmp_path, monkeypatch):
     other.pretrain.peak_lr = 1e-3
     with pytest.raises(SystemExit, match="different config"):
         claim_run_folder(other)
+
+
+def test_a_run_folder_from_another_pipeline_version_is_never_resumed(tmp_path, monkeypatch):
+    """Same name and config, other training code: e.g. a folder handed over with run_name."""
+    from pipeline.common.tracking import RUN_FILE, claim_run_folder
+
+    monkeypatch.chdir(tmp_path)
+    p = Params.from_yaml(str(_repo("params-xlsr.yaml")))
+    assert p.run.endswith("-v2") and p.name_parts["version"] == "2"
+    claim_run_folder(p)
+    path = p.model_dir / RUN_FILE
+    record = json.loads(path.read_text())
+    assert record["version"] == 2
+    del record["version"]  # a run.json written before versions were recorded
+    path.write_text(json.dumps(record))
+    with pytest.raises(SystemExit, match="pipeline version 1 or earlier"):
+        claim_run_folder(p)
 
 
 def test_checkpoints_without_run_json_are_not_adopted(tmp_path, monkeypatch):
@@ -246,7 +264,7 @@ def _args(**kw):
 def test_bench_benchmarks_the_runs_selected_checkpoint_into_its_own_folder():
     raw, params = load_params("params-wavlm.yaml", [V + "cnn.yaml"])
     plan = make_plan(raw, params, _args())
-    name = "wavlm-large-copt-si-ta-200h-cnn"
+    name = "wavlm-large-copt-si-ta-200h-cnn-v2"
     assert plan.upstream == f"models/{name}/selected"
     assert str(plan.out_dir) == f"reports/{name}/bench"
     assert (plan.name, plan.kind, plan.family, plan.pretrain_hours) == (
@@ -265,8 +283,8 @@ def test_bench_never_logs_live_and_logs_one_leaderboard_row():
     assert "--mlflow-uri" not in run  # no per-task/seed runs anywhere
     assert run[run.index("--tasks") + 1] == "asr,sid,er,sd,asv,ic"
     log = log_results_command(plan, "python", "log_results.py")
-    assert log[2] == "reports/wavlm-large-copt-si-ta-200h/bench"
-    assert log[log.index("--name") + 1] == "wavlm-large-copt-si-ta-200h"
+    assert log[2] == "reports/wavlm-large-copt-si-ta-200h-v2/bench"
+    assert log[log.index("--name") + 1] == "wavlm-large-copt-si-ta-200h-v2"
     assert log[log.index("--mlflow-uri") + 1].endswith("/SLSB-benchmark.mlflow")
     assert log[log.index("--checkpoint") + 1] == "9000"
     assert plan.partial_note == ""
@@ -318,4 +336,4 @@ def _repo(name):
 
 def test_load_raw_params_keeps_the_override_separate_from_the_derived_name():
     raw = load_raw_params("params-wavlm.yaml")
-    assert raw["run"] == "wavlm-large-copt-si-ta-200h" and raw.get("run_name") is None
+    assert raw["run"] == "wavlm-large-copt-si-ta-200h-v2" and raw.get("run_name") is None

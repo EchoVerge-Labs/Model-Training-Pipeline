@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from pipeline.common.naming import (
     METHOD_TOKENS,
+    VERSION,
     changed_keys,
     check_tag,
     data_id,
@@ -504,6 +505,7 @@ class Params(BaseModel):
             "updates": str(self.pretrain.max_updates),
             "passes_planned": f"{round(self.passes, 1):g}",
             "batching": "homogeneous" if self.pretrain.language_batching.enabled else "mixed",
+            "version": str(VERSION),
             "data": self.data_id,
             **({"tag": self.tag} if self.tag else {}),
         }

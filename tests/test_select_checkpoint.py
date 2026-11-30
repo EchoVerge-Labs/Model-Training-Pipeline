@@ -37,10 +37,10 @@ def test_a_milestone_without_weights_is_skipped(tmp_path, capsys):
 @pytest.mark.parametrize(
     ("config", "tag_arg", "run"),
     [
-        ("params-xlsr.yaml", [], "xlsr300m-copt-si-ta-200h"),
-        ("params-wav2vec2.yaml", [], "wav2vec2-large-lv60-copt-si-ta-200h"),
-        ("params-wavlm.yaml", [], "wavlm-large-copt-si-ta-200h"),
-        ("params-mhubert147.yaml", ["--tag=custom"], "mhubert147-copt-si-ta-200h-custom"),
+        ("params-xlsr.yaml", [], "xlsr300m-copt-si-ta-200h-v2"),
+        ("params-wav2vec2.yaml", [], "wav2vec2-large-lv60-copt-si-ta-200h-v2"),
+        ("params-wavlm.yaml", [], "wavlm-large-copt-si-ta-200h-v2"),
+        ("params-mhubert147.yaml", ["--tag=custom"], "mhubert147-copt-si-ta-200h-v2-custom"),
     ],
 )
 def test_the_selection_lands_in_the_runs_own_folders(tmp_path, monkeypatch, config, tag_arg, run):
@@ -199,7 +199,7 @@ def test_the_report_says_which_score_it_ranked_on(tmp_path, monkeypatch):
     select_checkpoint.main()
     report = json.loads(
         (
-            tmp_path / "reports" / "wavlm-large-copt-si-ta-200h" / "checkpoint_selection.json"
+            tmp_path / "reports" / "wavlm-large-copt-si-ta-200h-v2" / "checkpoint_selection.json"
         ).read_text()
     )
     assert report["ranked_on"] == "dev_cer"

@@ -14,7 +14,7 @@ with `MODEL=<key>`.
 | `wav2vec2`   | `facebook/wav2vec2-large-lv60`      | wav2vec 2.0 contrastive       | `wav2vec2-large-lv60-…` / `wav2vec2-large-lv60-frozen` |
 
 `MODEL` has no default: every per-model target stops with an error when it is missing. A run's
-full name is derived from its config, e.g. `wavlm-large-copt-si-ta-200h` (see [Run names](#run-names)).
+full name is derived from its config, e.g. `wavlm-large-copt-si-ta-200h-v2` (see [Run names](#run-names)).
 
 ## Pipeline DAG
 
@@ -106,7 +106,7 @@ Every run has **one name, derived from its config** (`src/pipeline/common/naming
 typed by hand:
 
 ```
-<model>-<method>-si-ta-<hours>h[-cnn][-homog][-u<N>][-<tag>]
+<model>-<method>-si-ta-<hours>h[-cnn][-homog][-u<N>]-v<N>[-<tag>]
 ```
 
 | Slot | Values | From |
@@ -118,6 +118,7 @@ typed by hand:
 | `cnn` | the CNN feature encoder trains | `pretrain.freeze_feature_encoder: false` |
 | `homog` | language-homogeneous updates | `pretrain.language_batching.enabled` |
 | `u<N>` | the planned number of updates, only when not the default 67.5 per hour (13,500 at 200 h) | `pretrain.max_updates` |
+| `v<N>` | the pipeline version, always shown; bumped when training code changes what a run computes | `VERSION` in `naming.py` |
 | tag | free text, e.g. `smoke` | `TAG=` (or `tag:` in an overlay) |
 
 A name never carries a pass count: it is fixed when the run starts, while the passes a
@@ -125,9 +126,9 @@ checkpoint has made depend on which checkpoint is selected and on the real audio
 The planned passes are a tag on the run (`passes_planned`). A tag may not contain a token that
 reads like a count (`p30`, `u9000`, `v2`).
 
-e.g. `wavlm-large-copt-si-ta-200h`, `hubert-large-copt-si-ta-200h-cnn`,
-`xlsr300m-copt-si-ta-200h-homog`, `hubert-large-lora-si-ta-200h-cnn`,
-`wavlm-large-copt-si-ta-1h-smoke`. `make name MODEL=… VARIANT=… TAG=…` prints it. A model's
+e.g. `wavlm-large-copt-si-ta-200h-v2`, `hubert-large-copt-si-ta-200h-cnn-v2`,
+`xlsr300m-copt-si-ta-200h-homog-v2`, `hubert-large-lora-si-ta-200h-cnn-v2`,
+`wavlm-large-copt-si-ta-1h-v2-smoke`. `make name MODEL=… VARIANT=… TAG=…` prints it. A model's
 un-adapted base is its **frozen baseline**, `<model>-frozen` (e.g. `wavlm-large-frozen`).
 
 The name is the run's folders, its tmux session, its DagsHub training run and its SLSB
@@ -204,7 +205,7 @@ make fit-kmeans $M                   # HuBERT family only, once per model and da
 make labels     $M                   #   -> models/kmeans/wavlm-large-L18-k500-si-ta-200h.joblib + data/labels/
 
 # name the tmux session after the run, so several runs are never confused
-RUN=$(make -s name $M)               # -> wavlm-large-copt-si-ta-200h
+RUN=$(make -s name $M)               # -> wavlm-large-copt-si-ta-200h-v2
 tmux new -s "$RUN" "make train $M"   # the command is expanded HERE, by this shell
 #   13,500 updates; checkpoints every 1,500; milestones 4500/9000/13500
 #   output: models/$RUN/ ; log: logs/$RUN/train.log
@@ -230,7 +231,7 @@ The contrastive models (`xlsr`, `wav2vec2`) are identical **minus** `fit-kmeans`
 ```bash
 export M="MODEL=xlsr"
 make phase0 MODEL=xlsr
-tmux new -s "$(make -s name $M)" "make train $M"   # -> xlsr300m-copt-si-ta-200h
+tmux new -s "$(make -s name $M)" "make train $M"   # -> xlsr300m-copt-si-ta-200h-v2
 make ckpt $M && make bench $M && make report $M    # after it finishes
 ```
 
@@ -251,10 +252,10 @@ more with `VARIANT=` (comma-separated), and the run's name follows:
 | `smoke-1h.yaml` | 1 h selection, 30 passes (68 updates), ER-only benchmark, the 200 h k-means; tag `smoke` | `…-si-ta-1h-smoke` |
 
 ```bash
-make train MODEL=hubert                                          # -> hubert-large-copt-si-ta-200h
-make train MODEL=hubert VARIANT=configs/variants/cnn.yaml        # -> hubert-large-copt-si-ta-200h-cnn
+make train MODEL=hubert                                          # -> hubert-large-copt-si-ta-200h-v2
+make train MODEL=hubert VARIANT=configs/variants/cnn.yaml        # -> hubert-large-copt-si-ta-200h-cnn-v2
 make train MODEL=xlsr VARIANT=configs/variants/cnn.yaml,configs/variants/homog.yaml
-                                                                 # -> xlsr300m-copt-si-ta-200h-cnn-homog
+                                                                 # -> xlsr300m-copt-si-ta-200h-cnn-homog-v2
 ```
 
 A variant may change any setting, but one the name does not show (a learning rate, a mask
@@ -299,7 +300,7 @@ To choose explicitly:
 
 ```bash
 bash scripts/launch_pretrain.sh --model wavlm \
-    --resume-from models/wavlm-large-copt-si-ta-200h/checkpoint-9000   # a specific checkpoint
+    --resume-from models/wavlm-large-copt-si-ta-200h-v2/checkpoint-9000   # a specific checkpoint
 bash scripts/launch_pretrain.sh --model wavlm --no-resume          # ignore checkpoints, start over
 ```
 
@@ -415,7 +416,7 @@ than letting their optimizers diverge).
 ## DVC
 
 `dvc.yaml` describes the data stages and the default **mHuBERT-147** run
-(`mhubert147-copt-si-ta-200h`, data `si-ta-200h`) end to end (its `vars` come from
+(`mhubert147-copt-si-ta-200h-v2`, data `si-ta-200h`) end to end (its `vars` come from
 `params-mhubert147.yaml`); `dvc repro` runs whatever is stale. The other four models
 are driven by `make`, not DVC — there is no `dvc-<model>.yaml`. `pipeline.eval.benchmark` bridges
 slsb's real output filename (`results_<upstream-with-/-as-__>.json`) to the fixed `metrics.json`

@@ -2,7 +2,7 @@
 
 Every run is ONE MLflow run in the `ssl-pretraining` experiment of the Model-Training-Pipeline
 repository (`mlflow.tracking_uri` / `mlflow.experiment_name` in the params file), named with
-the run's one name (Params.run, e.g. wavlm-large-copt-si-ta-200h; see pipeline.common.naming),
+the run's one name (Params.run, e.g. wavlm-large-copt-si-ta-200h-v2; see pipeline.common.naming),
 which is also its SLSB leaderboard row:
 
   tags       kind=adapted, family, base_model, slsb.model=<run name>, the name's slots (model,
@@ -35,7 +35,7 @@ import yaml
 
 from pipeline.common.callbacks import MLflowLogger
 from pipeline.common.checkpoints import checkpoint_step
-from pipeline.common.naming import changed_keys, fingerprint
+from pipeline.common.naming import VERSION, changed_keys, fingerprint
 from pipeline.common.schema import Params
 from pipeline.models.registry import get_model_spec
 
@@ -50,7 +50,8 @@ def run_record(params: Params) -> dict:
         "name": params.run,
         "parts": params.name_parts,
         "data_id": params.data_id,
-        "fingerprint": fingerprint(config),
+        "version": VERSION,
+        "fingerprint": fingerprint({"pipeline_version": VERSION, **config}),
         "config": config,
     }
 
@@ -67,6 +68,13 @@ def claim_run_folder(params: Params, write: bool = True) -> None:
     record = run_record(params)
     if path.exists():
         found = json.loads(path.read_text())
+        if found.get("version") != VERSION:
+            raise SystemExit(
+                f"{folder} was made by pipeline version {found.get('version', '1 or earlier')}, "
+                f"and this is version {VERSION}: its checkpoints come from other training code, "
+                f"so this run cannot resume or overwrite them. A run of this version needs its "
+                f"own folder (its name carries -v{VERSION})."
+            )
         if found.get("fingerprint") != record["fingerprint"]:
             diff = changed_keys(found.get("config", {}), record["config"])
             raise SystemExit(
