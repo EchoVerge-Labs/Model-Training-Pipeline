@@ -1,8 +1,8 @@
-# Model Training Pipeline — Continued Pre-training on Sinhala/Tamil
+# Model Training Pipeline: Continued Pre-training on Sinhala/Tamil
 
 Continued self-supervised pre-training (CoPT) of five speech encoders on Sinhala/Tamil,
 each **keeping its own native SSL objective**, followed by automatic checkpoint selection
-and SLSB benchmarking. One codebase, one entry point, one config per model — pick the model
+and SLSB benchmarking. One codebase, one entry point, one config per model; pick the model
 with `MODEL=<key>`.
 
 | `MODEL` key  | Base checkpoint                     | Objective family              | Name (runs / frozen baseline) |
@@ -16,30 +16,190 @@ with `MODEL=<key>`.
 `MODEL` has no default: every per-model target stops with an error when it is missing. A run's
 full name is derived from its config, e.g. `wavlm-large-copt-si-ta-200h-v2` (see [Run names](#run-names)).
 
-## Pipeline DAG
+## What runs, and in what order
 
 ```
-snapshot → index → select → pull → shard ─┬─(HuBERT family)→ fit-kmeans → labels ─┐
-                                          └─(contrastive)──────────────────────────┤
-                                                                                   ▼
-                                                            train → ckpt → bench → report
+                      ┌─ ONCE PER SERVER ─────────────────────────────────────────────┐
+  setup  →  data A:   pull → shard                                (→ data/shars/si-ta-200h/)
+                      └───────────────────────────────────────────────────────────────┘
+                      ┌─ ONCE PER MODEL ──────────────────────────────────────────────┐
+  HuBERT family only: fit-kmeans → labels          every model: bench FROZEN=1 (baseline)
+                      └───────────────────────────────────────────────────────────────┘
+                      ┌─ EVERY RUN ───────────────────────────────────────────────────┐
+                      train  →  (when it has finished)  ckpt → bench → report → release
+                      └───────────────────────────────────────────────────────────────┘
 ```
 
-The data stages (`snapshot … shard`) are **shared by every model** and run once; everything
-after is per-model (`MODEL=`). Only the HuBERT family needs `fit-kmeans` + `labels`.
+Every run trains on **data A**, the fixed 200 h selection `si-ta-200h` (193.63 h, 30,965
+clips; its manifests are committed in `data/manifests/si-ta-200h/`). `snapshot`, `index` and
+`select` only make a *new* selection and are not part of the normal workflow; `make select`
+refuses to replace data A. The step-by-step guide is in [How to run](#how-to-run).
+
+## How to run
+
+Steps 1 to 4 are done **once per server** (step 3 once per model); steps 5 and 6 for **every run**.
+Each step says how to tell it is already done, so nothing is repeated by accident.
+
+### 0. Every new terminal
+
+```bash
+cd ~/EchoVerge-LABS/Model-Training-Pipeline   # or wherever this server's checkout is
+git status                       # the branch you mean, and no uncommitted code (training refuses it)
+source .venv/bin/activate        # make train needs `torchrun` from the venv
+set -a; source .env; set +a      # DagsHub login for MLflow (DAGSHUB_USER / DAGSHUB_TOKEN)
+slsb --version                   # must print slsb 0.5.0 (installed from ../SLSB-benchmark)
+```
+
+`make train` and `make phase0` start **real, hours-to-days-long GPU jobs on shared hardware**:
+run them in `tmux`, and check nothing else of this pipeline is running on the GPU
+(`nvidia-smi`, `tmux ls`). Every per-model target needs `MODEL=` (`mhubert147`, `hubert`,
+`wavlm`, `xlsr`, `wav2vec2`); there is no default.
+
+### 1. Once per server: install
+
+See [Setup](#setup): the venv, `make setup`, `slsb` from `../SLSB-benchmark` at v0.5.0, and
+`.env` from `.env.example`. Then `make test` (GPU) and `make lint` should both pass.
+
+### 2. Once per server: the training data (data A)
+
+```bash
+make pull      # copy data A's clips from the Drive mount to data/raw/ (skips files already there)
+make shard     # cut and pack them -> data/shars/si-ta-200h/ + data/shars/si-ta-200h.provenance.json
+```
+
+- **Done already?** `make shard` prints `... is up to date ...; nothing to do` when the shards
+  were made from the current manifest with the current settings and are intact. It is safe to
+  run again; `FORCE=1` rebuilds.
+- **Shards made before the provenance record** (for example the old `data/shars/cuts.*`
+  layout) are refused by every later step, with a message saying to re-run `make shard`.
+- Do **not** run `make snapshot`, `make index` or `make select` here: data A's manifests are
+  committed, and `make select` refuses to replace them (see [New selections](#new-selections)).
+
+### 3. Once per model: k-means targets and the frozen baseline
+
+**HuBERT family only** (`mhubert147`, `hubert`, `wavlm`), once per model on data A:
+
+```bash
+make fit-kmeans MODEL=wavlm      # k-means on 40 h of the base model's layer features (GPU)
+make labels     MODEL=wavlm      # a cluster id for every frame of every training cut (GPU)
+#  -> models/kmeans/wavlm-large-L18-k500-si-ta-200h.joblib (+ .provenance.json)
+#  -> data/labels/wavlm-large-L18-k500-si-ta-200h.jsonl.gz (+ .provenance.json)
+```
+
+`make fit-kmeans` refuses to overwrite an existing k-means (`FORCE=1` refits; then run
+`make labels` again). `make labels` refuses a k-means fitted on other shards. The contrastive
+models (`xlsr`, `wav2vec2`) have no k-means: skip this part for them.
+
+**Every model**, once per SLSB protocol: the frozen baseline's leaderboard row, which
+`make report` compares runs against.
+
+```bash
+make bench MODEL=wavlm FROZEN=1  # microsoft/wavlm-large -> row wavlm-large-frozen
+```
+
+If the row already exists, `make bench` says so and stops before benchmarking. `make report`
+reads the frozen results from `reports/<model>-frozen/bench/` on this server, so if they were
+benchmarked on another server, copy that folder here (or benchmark again with `NO_LOG=1`).
+
+### 4. Once per server: a smoke test (recommended)
+
+A 1 h, 68-update run through the whole procedure, to check the server before a multi-day run:
+
+```bash
+make select VARIANT=configs/variants/smoke-1h.yaml   # its own 1 h selection, si-ta-1h-smoke
+make pull   VARIANT=configs/variants/smoke-1h.yaml
+make shard  VARIANT=configs/variants/smoke-1h.yaml
+export M="MODEL=xlsr VARIANT=configs/variants/smoke-1h.yaml"
+make train $M                    # minutes, not days
+make ckpt  $M
+make bench $M NO_LOG=1           # ER only; NO_LOG keeps the smoke result off the leaderboard
+make report $M
+```
+
+The smoke run is logged to DagsHub as `xlsr300m-copt-si-ta-1h-v2-smoke`. If another server
+already used that name, `make train` refuses it: add `ALLOW_EXISTING_NAME=1`. For a HuBERT-family
+smoke test, run step 3 for that model first (the smoke variant reuses the 200 h k-means).
+
+### 5. Every run: train
+
+```bash
+# The SAME MODEL / VARIANT / TAG for every command of a run. `export`, not a plain assignment:
+# tmux starts a fresh shell, and an unexported $M would expand to nothing there.
+export M="MODEL=xlsr"                         # e.g. "MODEL=wavlm VARIANT=configs/variants/cnn.yaml TAG=…"
+RUN=$(make -s name $M); echo $RUN             # -> xlsr300m-copt-si-ta-200h-v2: is it the run you mean?
+make phase0 MODEL=xlsr                        # first run of a model/variant on this server: memory + time estimate
+tmux new -s "$RUN" "make train $M"            # 13,500 updates; checkpoints every 1,500; milestones 4500/9000/13500
+#   detach: Ctrl-b d   |   re-attach: tmux attach -t $RUN
+head -3 logs/$RUN/train.log                   # it names the run, its data and its model
+tail -f reports/$RUN/pretrain_curves.csv      # progress (also the DagsHub ssl-pretraining run $RUN)
+```
+
+The run's name comes from `MODEL`, `VARIANT` and `TAG` (see [Choosing a run's
+name](#choosing-a-runs-name)); use the same three for every command of the run, steps 5 and 6.
+
+Before update 0, training stops if:
+
+- the data is not data A as recorded: the shards were made from another manifest or changed,
+  or (HuBERT family) the labels or k-means were made from other shards;
+- the working tree has **uncommitted code** (`ALLOW_DIRTY=1` trains anyway and saves the diff);
+- the run's name already belongs to another DagsHub training run or leaderboard row
+  (`ALLOW_EXISTING_NAME=1` reuses it on purpose);
+- `models/$RUN/` belongs to a different config or pipeline version.
+
+If training crashes, run the same `make train $M` again: it resumes from the newest checkpoint
+(see [Resuming after a crash](#resuming-after-a-crash)).
+
+### 6. Every run, after training has finished: in this order
+
+`reports/$RUN/pretrain_metrics.json` shows `"completed": true` when training reached its last
+update; `make ckpt` and `make bench` refuse an unfinished run.
+
+```bash
+make ckpt   $M     # 1. proxy-evaluate the milestones on SLSB ASR (dev CER), keep the best
+                   #    -> models/$RUN/selected/ + reports/$RUN/checkpoint_selection.json (+ DagsHub)
+make bench  $M     # 2. the full SLSB benchmark of the selected checkpoint (all six task families)
+                   #    -> reports/$RUN/bench/ + the leaderboard row $RUN
+make report $M     # 3. the run against its frozen baselines -> reports/$RUN/results.md
+```
+
+4. **Release to Hugging Face** (EchoVerge org, private): for now with the release tooling
+   outside this repo, prepared per run; a `make release` command is planned.
+5. **Keep the results**: `reports/$RUN/` holds small text files (config, curves, metrics,
+   selection, benchmark results); commit them on a branch so they are not only on this server.
+
+### Runs started before the current code
+
+Runs started before names carried a pipeline version (no `-v2` in the name, no `version` in
+`models/<name>/run.json`) cannot be selected or benchmarked with the current code: their folder
+name and run record no longer match. Finish them (`make ckpt`, `make bench`, `make report`)
+with the commit they were started from (`git checkout <commit>`; it is the `params_commit` of
+their DagsHub run).
+
+### Recommended order of the next runs
+
+1. The smoke test (step 4) on each server that will train.
+2. `xlsr` 200 h (CNN frozen): the XLS-R models released before were trained with a
+   gradient-accumulation bug, fixed in this pipeline, so this run is the clean XLS-R baseline.
+3. `wav2vec2` 200 h, for the same reason.
+4. `hubert`, `mhubert147` and `wavlm` 200 h on this pipeline, so all five models are compared
+   under one pipeline version and one selection procedure.
+5. Variants (`cnn`, `homog`) and the planned recipe pilots, each a new run with its own name.
+
+`make all MODEL=<key> VARIANT=… TAG=…` chains steps 2 (shard, skipped when up to date), 3
+(k-means and labels, HuBERT family), 5, and 6.1 to 6.3 in one command; run it inside `tmux`.
 
 ## Two objective families
 
 [`pipeline.train`](src/pipeline/train.py) dispatches to the trainer for the model's objective:
 
-- **Masked prediction** (`mhubert147`, `hubert`, `wavlm`) — predict a k-means cluster id for
+- **Masked prediction** (`mhubert147`, `hubert`, `wavlm`): predict a k-means cluster id for
   every masked frame (cross-entropy, `ignore_index=-100`). The cluster ids are made **once,
   offline**: `fit-kmeans` runs the *original* checkpoint over a sample of the training audio and
   clusters one transformer layer's features; `labels` assigns every frame its nearest centroid.
-  Training then continues that same model against those ids — not distillation, no second model
+  Training then continues that same model against those ids: not distillation, no second model
   at train time. WavLM additionally mixes a second utterance into each one
   (`pretrain.utterance_mix_prob`); the labels stay those of the clean primary.
-- **Contrastive** (`xlsr`, `wav2vec2`) — the wav2vec 2.0 objective (`Wav2Vec2ForPreTraining`):
+- **Contrastive** (`xlsr`, `wav2vec2`): the wav2vec 2.0 objective (`Wav2Vec2ForPreTraining`):
   contrastive loss over jointly-learned quantised targets, with the diversity loss and Gumbel
   temperature schedule.
 
@@ -55,7 +215,7 @@ seeded schedule that a resumed run continues exactly.
 ## Prerequisites
 
 - An NVIDIA GPU with a recent PyTorch (on DGX Spark / GB10 ARM64, the NGC container
-  `nvcr.io/nvidia/pytorch:25.11-py3`). Everything runs on GPU — there is no CPU path.
+  `nvcr.io/nvidia/pytorch:25.11-py3`). Everything runs on GPU; there is no CPU path.
 - **For the data stages only** (not needed to train from existing shards):
   - The pre-processed audio reachable as a local Google Drive mount (e.g. `rclone mount` at
     `~/google-drive/Pre Processed Data`), laid out `<Lang>/<genre>/<source-dir>/<hash>_NNN.wav`;
@@ -63,7 +223,7 @@ seeded schedule that a resumed run continues exactly.
   - A Google OAuth client-secret JSON (Desktop-app type) for an account that can read the
     "Sinhala X Tamil Voice Dataset" sheet. The first `make snapshot` opens a browser sign-in and
     caches the token at `~/.config/gspread/authorized_user.json`.
-- A DagsHub account for the DVC remote + MLflow tracking — see `.env.example`.
+- A DagsHub account for the DVC remote + MLflow tracking (see `.env.example`).
 - The `slsb` CLI, for `make ckpt` / `make bench` (see Setup).
 
 ## Setup
@@ -86,23 +246,23 @@ cp .env.example .env              # then fill DAGSHUB_TOKEN, GOOGLE_SHEET_ID,
 
 Config is split so the five models share one data definition:
 
-- **`params-data.yaml`** — data selection + sharding, **shared by all models** (they train on
+- **`params-data.yaml`**: data selection + sharding, **shared by all models** (they train on
   the same shards). Read by the data stages (`index`, `select`, `pull`, `shard`).
-- **`params-<model>.yaml`** — one per model: base checkpoint, objective settings, cluster
+- **`params-<model>.yaml`**: one per model: base checkpoint, objective settings, cluster
   config, checkpoint selection, and benchmark settings (`benchmark.baselines`: the frozen
   baselines in the results table). `Params.from_yaml` merges the shared `select`/`shard`
   sections in automatically. No file holds an output path: every path is derived from the
   run's name or its data id.
-- **`configs/variants/*.yaml`** — overlays holding only the keys a variant changes, deep-merged
+- **`configs/variants/*.yaml`**: overlays holding only the keys a variant changes, deep-merged
   over the params file with `VARIANT=` (see [Variants and tags](#variants-and-tags)).
 
 `src/pipeline/common/schema.py` validates every section with Pydantic before any stage runs
-(`make test` / CI run this too), so a bad config — a milestone past `max_updates`, warmup ≥
-`max_updates`, an inconsistent shard window — is caught before it wastes GPU hours.
+(`make test` / CI run this too), so a bad config (a milestone past `max_updates`, warmup ≥
+`max_updates`, an inconsistent shard window) is caught before it wastes GPU hours.
 
 ### Run names
 
-Every run has **one name, derived from its config** (`src/pipeline/common/naming.py`) — never
+Every run has **one name, derived from its config** (`src/pipeline/common/naming.py`), never
 typed by hand:
 
 ```
@@ -125,6 +285,36 @@ A name never carries a pass count: it is fixed when the run starts, while the pa
 checkpoint has made depend on which checkpoint is selected and on the real audio per update.
 The planned passes are a tag on the run (`passes_planned`). A tag may not contain a token that
 reads like a count (`p30`, `u9000`, `v2`).
+
+#### Choosing a run's name
+
+You never type the name itself: you choose the config, and `make name` prints the name it
+gives. Check it before every launch.
+
+| You want | You set | The name |
+|---|---|---|
+| a default run of a model | `MODEL=xlsr` | `xlsr300m-copt-si-ta-200h-v2` |
+| the CNN trained, or language-homogeneous updates | `VARIANT=configs/variants/cnn.yaml` (and/or `homog.yaml`) | `xlsr300m-copt-si-ta-200h-cnn-v2` |
+| a different training length | `pretrain.max_updates` in an overlay | `xlsr300m-copt-si-ta-200h-u27000-v2` |
+| your own label for the run | `TAG=pilot-gumbel01` | `xlsr300m-copt-si-ta-200h-v2-pilot-gumbel01` |
+
+```bash
+make name MODEL=xlsr TAG=pilot-gumbel01      # -> xlsr300m-copt-si-ta-200h-v2-pilot-gumbel01
+```
+
+**`TAG=` is how you name a run yourself**, and it is required whenever an overlay changes a
+setting no other token shows (a learning rate, a mask probability, …): the stage refuses to
+start without one. A tag uses lower-case letters, digits, `.` and `-`, and may not contain a
+token that reads like a count (`p30`, `u9000`, `v2`). Give every stage of the run the same
+`TAG=`.
+
+**A fully hand-set name** is possible with `run_name: <name>` in an overlay, for the rare case
+of continuing an existing run folder under its name. It replaces the derived name completely,
+so it is checked against the convention: it must start with the model's name, contain the
+pipeline version token (`-v2`), and contain no pass count, e.g. `run_name:
+xlsr300m-copt-si-ta-200h-v2-baseline`. Prefer `TAG=`.
+
+#### One name, one run
 
 A name belongs to one run. `make train` refuses to start a new run whose name already
 belongs to another DagsHub training run or a leaderboard row (`ALLOW_EXISTING_NAME=1` reuses
@@ -159,95 +349,47 @@ Data shared between runs is named by its **data id**, `si-ta-<hours>h[-<tag>]`:
 pull reports), `models/kmeans/<model>-L<layer>-k<k>-<data id>.joblib` and
 `data/labels/<model>-L<layer>-k<k>-<data id>.jsonl.gz`.
 
-**One name, one config.** `models/<name>/run.json` records the name's slots and a
-fingerprint of the config it stands for; `make train`, `ckpt` and `bench` stop if the folder
-belongs to a different config, or holds checkpoints without a `run.json`. `make select`
-refuses to overwrite a selection made with other settings (`data/manifests/<data id>/selection.json`),
-and `make fit-kmeans` an existing k-means model (`FORCE=1` refits on purpose).
+**What each piece of data was made from.** A data id is only a name, so every data stage also
+writes a provenance record next to its output: `data/shars/<data id>.provenance.json` (the
+manifest's sha256, the cuts, hours by language, each shard file's hash and the commit),
+`<k-means>.provenance.json` (the shards it was fitted on and its own sha256) and
+`<labels>.provenance.json` (the shards labelled and the k-means used). Training checks these
+against the manifest and the files on disk before update 0, and logs the result as `data.*`
+tags on its DagsHub run.
 
-### Why `make index` exists
+**One name, one config, one version.** `models/<name>/run.json` records the name's slots, the
+pipeline version and a fingerprint of the config; `make train`, `ckpt` and `bench` stop if the
+folder belongs to a different config or version, or holds checkpoints without a `run.json`.
+`make select` refuses to replace a selection with a different one (`FORCE=1` does it on
+purpose), and `make fit-kmeans` refuses to overwrite an existing k-means (`FORCE=1` refits).
 
-The sheet's `name_in_drive` (`<hash>_NNN.wav`) is **not** unique on the Drive — the same name
-recurs across different source videos with different audio. `select` therefore pins each catalog
-row to a real file by `(language, genre, name, size)` against the index, records that path (not
-the bare name) in the manifests, and gives every clip a unique id. Repeated sheet rows are
-collapsed; rows that don't resolve to exactly one file are set aside in
-`reports/data/<data id>/unresolved_clips.csv` rather than guessed.
+### New selections
 
-## Running — every new terminal
-
-`make train` / `make phase0` launch **real, hours-to-days-long GPU jobs on shared hardware.**
-Run them in **`tmux`** (not `nohup`), and before launching either, check you're not already
-running this pipeline as part of a larger session on the same GPU.
-
-**Always pass `MODEL=`.** There is no default: a per-model target without `MODEL=` (`name`,
-`phase0`, `fit-kmeans`, `labels`, `train`, `ckpt`, `bench`, `report`, `all`) stops with an
-error instead of guessing. `make name
-MODEL=<key> VARIANT=<overlays> TAG=<tag>` prints the run name; if it isn't the run you meant,
-nothing below will be either.
+Every run trains on data A, so this is only needed for a deliberately different selection
+(other hours, languages or settings). A selection is named by its data id, so it needs a variant
+that changes the selection settings, plus a tag; it then gets its own `data/manifests/<data id>/`
+and never touches data A. The `smoke-1h` variant is an example.
 
 ```bash
-cd ~/EchoVerge-LABS/Model-Training-Pipeline
-git branch --show-current        # confirm you are on the branch you mean to run
-source .venv/bin/activate        # make train needs `torchrun` from the venv
-set -a; source .env; set +a      # DagsHub login for MLflow + NNODES/NODE_RANK/MASTER_* (defaults NNODES=1)
-slsb --help | head -1            # slsb must resolve in THIS venv (installed from ../SLSB-benchmark)
+make snapshot              # freeze the Google Sheet catalog -> data/catalog/catalog_latest.csv (all selections)
+make index                 # list every wav on the Drive mount (relpath + size) -> drive_index.tsv (all selections)
+make select    VARIANT=…   # dedupe, pin each clip to its file, split train/holdout -> data/manifests/<data id>/
+make pull      VARIANT=…   # copy the selected clips off the mount -> data/raw/
+make shard     VARIANT=…   # -> data/shars/<data id>/ (+ its provenance record)
 ```
 
-## End-to-end workflow
+`make select` needs `data/catalog/eval_contamination_blocklist.txt` (the channels used by the
+SLSB evaluation sets, which must never be trained on); without it, it warns that no channel is
+excluded. It refuses to replace an existing selection under the same data id with a different
+one (other settings, or other clips because the catalog changed); `FORCE=1` replaces it on
+purpose.
 
-```bash
-# --- data: shared across all models, run ONCE (needs the Drive mount) ---
-make snapshot                        # freeze the Google Sheet catalog -> data/catalog/catalog_latest.csv
-make index                           # list every wav on the mount (relpath + size) -> drive_index.tsv
-make select                          # dedupe, pin each clip to its file, split train/holdout -> data/manifests/si-ta-200h/
-make pull                            # copy the selected clips off the mount -> data/raw/
-make shard                           # pack into Lhotse Shar tarballs -> data/shars/si-ta-200h/
-
-# --- per run: example WavLM (a HuBERT-family, masked-prediction model) ---
-# Every command below takes the SAME MODEL/VARIANT/TAG. `export`, not a plain assignment:
-# tmux starts a fresh shell, and an unexported $M would expand to nothing there --
-# `make train` alone then stops with "MODEL is not set".
-export M="MODEL=wavlm"               # e.g. "MODEL=wavlm VARIANT=configs/variants/cnn.yaml"
-
-make phase0 MODEL=wavlm              # throughput + peak memory + wall-clock estimate (per model)
-make fit-kmeans $M                   # HuBERT family only, once per model and data:
-make labels     $M                   #   -> models/kmeans/wavlm-large-L18-k500-si-ta-200h.joblib + data/labels/
-
-# name the tmux session after the run, so several runs are never confused
-RUN=$(make -s name $M)               # -> wavlm-large-copt-si-ta-200h-v2
-tmux new -s "$RUN" "make train $M"   # the command is expanded HERE, by this shell
-#   13,500 updates; checkpoints every 1,500; milestones 4500/9000/13500
-#   output: models/$RUN/ ; log: logs/$RUN/train.log
-#   detach: Ctrl-b d   |   re-attach: tmux attach -t $RUN
-#   crashed after a checkpoint? re-run the same command -> auto-resumes from the newest one.
-
-# confirm you launched what you meant to, before walking away
-head -3 logs/$RUN/train.log          # names the run, its data and its model
-
-# watch progress (another terminal; do NOT trust pretrain_metrics.json until it finishes)
-tail -f reports/$RUN/pretrain_curves.csv   # live: step, loss, accuracy/perplexity
-#   also the DagsHub ssl-pretraining run named $RUN
-
-make ckpt   $M                       # proxy-eval the milestones, copy the best (ranked on dev score)
-#   -> models/$RUN/selected/ + reports/$RUN/checkpoint_selection.json
-make bench  $M                       # SLSB benchmark of the selected checkpoint
-#   -> reports/$RUN/bench/ + leaderboard row $RUN on SLSB-benchmark
-make report $M                       # the run vs its frozen baselines -> reports/$RUN/results.md
-```
-
-The contrastive models (`xlsr`, `wav2vec2`) are identical **minus** `fit-kmeans`/`labels`:
-
-```bash
-export M="MODEL=xlsr"
-make phase0 MODEL=xlsr
-tmux new -s "$(make -s name $M)" "make train $M"   # -> xlsr300m-copt-si-ta-200h-v2
-make ckpt $M && make bench $M && make report $M    # after it finishes
-```
-
-`make all MODEL=<key> VARIANT=… TAG=…` chains
-`shard → [fit-kmeans → labels →] train → ckpt → bench → report` (assumes `data/raw` is already
-selected and materialised). Still run it inside `tmux`.
+**Why `make index` exists.** The sheet's `name_in_drive` (`<hash>_NNN.wav`) is **not** unique
+on the Drive: the same name recurs across different source videos with different audio.
+`select` therefore pins each catalog row to a real file by `(language, genre, name, size)`
+against the index, records that path (not the bare name) in the manifests, and gives every clip
+a unique id. Repeated sheet rows are collapsed; rows that don't resolve to exactly one file are
+set aside in `reports/data/<data id>/unresolved_clips.csv` rather than guessed.
 
 ### Variants and tags
 
@@ -259,7 +401,7 @@ more with `VARIANT=` (comma-separated), and the run's name follows:
 | `cnn.yaml` | the CNN feature encoder trains (full CoPT) | `…-cnn` |
 | `homog.yaml` | language-homogeneous updates | `…-homog` |
 | `adapter.yaml`, `lora.yaml`, `gclora.yaml` | the PE-CoPT method (templates, not implemented yet) | method slot |
-| `smoke-1h.yaml` | 1 h selection, 30 passes (68 updates), ER-only benchmark, the 200 h k-means; tag `smoke` | `…-si-ta-1h-smoke` |
+| `smoke-1h.yaml` | 1 h selection, 68 updates, ER-only benchmark, the 200 h k-means; tag `smoke` | `…-si-ta-1h-v2-smoke` |
 
 ```bash
 make train MODEL=hubert                                          # -> hubert-large-copt-si-ta-200h-v2
@@ -269,7 +411,7 @@ make train MODEL=xlsr VARIANT=configs/variants/cnn.yaml,configs/variants/homog.y
 ```
 
 A variant may change any setting, but one the name does not show (a learning rate, a mask
-probability, …) needs a **tag** — `TAG=lr1e-4` — or the stage refuses to start, so two
+probability, …) needs a **tag** (`TAG=lr1e-4`), or the stage refuses to start, so two
 different runs can never share a name. A variant that changes the *selection* (like
 `smoke-1h`) also gives the data its own id (`si-ta-1h-smoke`), so it never overwrites the
 200 h manifests or shards. Use the same `MODEL`/`VARIANT`/`TAG` for every stage of the run.
@@ -282,12 +424,12 @@ reuses the 200 h one).
 
 ## Training knobs
 
-- **Memory / OOM** — run `make phase0 MODEL=<key>` first; it prints peak GPU memory and a
+- **Memory / OOM**: run `make phase0 MODEL=<key>` first; it prints peak GPU memory and a
   wall-clock estimate for the configured `max_updates`. If training OOMs, lower
   `pretrain.per_device_max_seconds` in the model's params file (e.g. 200 → 150; gradient
   accumulation keeps the effective batch the same). `PHASE0_ARGS=--no-freeze-cnn` measures the
   trainable-CNN case.
-- **CNN feature encoder** — frozen by default (`pretrain.freeze_feature_encoder: true`,
+- **CNN feature encoder**: frozen by default (`pretrain.freeze_feature_encoder: true`,
   transformer-only CoPT). `VARIANT=configs/variants/cnn.yaml` trains it too (full CoPT, the run
   is named `…-cnn`; more memory, so check `make phase0` with `PHASE0_ARGS=--no-freeze-cnn`
   first). Configurable for all five models.
@@ -295,13 +437,13 @@ reuses the 200 h one).
 ## Resuming after a crash
 
 Checkpoints (model + optimizer state + step) are written every `pretrain.save_every_updates`,
-**atomically** — everything lands in a `.tmp` dir that is renamed into place, so a crash
+**atomically**: everything lands in a `.tmp` dir that is renamed into place, so a crash
 mid-save can never leave a checkpoint that looks valid. Relaunching the same `make train`
 command **resumes automatically** from the newest complete checkpoint in `models/<name>/`
 (falling back to the previous one if the newest is unreadable), the loss-curve CSV keeps its
 history, and the DagsHub run continues. Relaunching a run that already reached `max_updates`
 does nothing. A run can only resume its own folder (`run.json`): training it longer or with
-other settings is a different run, with its own name — resume it from the old checkpoint with
+other settings is a different run, with its own name; resume it from the old checkpoint with
 `--resume-from`. Steps logged between the last checkpoint and the crash are trained again,
 so on DagsHub they appear twice in the run's metric history (MLflow keeps every point it was
 sent); `reports/<name>/pretrain_curves.csv` keeps only the re-run values.
@@ -315,7 +457,7 @@ bash scripts/launch_pretrain.sh --model wavlm --no-resume          # ignore chec
 ```
 
 Resume restores the model, optimizer and step, **not** the exact data position: the loader is
-re-seeded with the resume step, so a resumed run re-sees some clips — fine for SSL pre-training,
+re-seeded with the resume step, so a resumed run re-sees some clips, which is fine for SSL pre-training
 but not a bit-for-bit continuation.
 
 ## Training-health detection
@@ -323,10 +465,10 @@ but not a bit-for-bit continuation.
 The trainer stops a run that is clearly going nowhere, counted once per
 `pretrain.eval_every_updates` updates:
 
-- **Contrastive** (`xlsr`, `wav2vec2`) — codebook collapse: training stops when codebook
+- **Contrastive** (`xlsr`, `wav2vec2`): codebook collapse: training stops when codebook
   perplexity stays below `monitoring.perplexity_floor` for `monitoring.consecutive_alerts`
   readings in a row (defaults 10.0 and 5 → 2,500 updates at the default interval).
-- **Masked prediction** (`mhubert147`, `hubert`, `wavlm`) — a stall: masked-frame accuracy at
+- **Masked prediction** (`mhubert147`, `hubert`, `wavlm`): a stall: masked-frame accuracy at
   the random-guess floor, or prediction perplexity near 1 (one cluster predicted for
   everything), for the configured number of consecutive checks.
 
@@ -334,7 +476,7 @@ The trainer stops a run that is clearly going nowhere, counted once per
 
 `make ckpt` evaluates the milestone checkpoints with a fast SLSB proxy task
 (`checkpoint_selection.proxy_task`) and keeps the best, **ranked on the dev score** slsb records
-in each result's `details` (dev CER for ASR, dev accuracy for SID, …) — never the test metric,
+in each result's `details` (dev CER for ASR, dev accuracy for SID, …), never the test metric,
 so the test set never influences selection. The winner is copied to `models/<name>/selected/`,
 and the scores go to `reports/<name>/checkpoint_selection.json` and to the run on DagsHub.
 
@@ -348,8 +490,8 @@ recorded as complete.
 ## Baseline comparisons
 
 `make report` writes `reports/<name>/results.md` (and `results_table.csv`): one row for the run
-and one per frozen baseline in the model's `benchmark.baselines` (model keys), showing `—` for
-any row it has no `metrics.json` for rather than fabricating a score. A frozen baseline is a
+and one per frozen baseline in the model's `benchmark.baselines` (model keys), leaving a row empty (a single dash) when
+it has no `metrics.json` for it, rather than fabricating a score. A frozen baseline is a
 model's un-adapted base, named `<model>-frozen`; benchmark each once with `FROZEN=1`:
 
 ```bash
@@ -374,8 +516,12 @@ commits them.
 params file), one run per training run, named `<name>`:
 
 - tags `kind=adapted`, `family`, `base_model`, `slsb.model=<name>`, the name's slots (`model`,
-  `method`, `languages`, `hours`, `cnn`, `passes`, `batching`, `data`, `tag`) and a note;
-- params: the training settings, `output_dir`, `params_commit`, `trained` (start to end),
+  `method`, `languages`, `hours`, `cnn`, `updates`, `passes_planned`, `batching`, `version`,
+  `data`, `tag`), the data trained on (`data.*`: manifest and cut hashes, hours, k-means), the
+  code each segment ran with (`code.commit.from_update_<N>`, `code.dirty.from_update_<N>`;
+  the diff under `code/` when dirty) and a note;
+- params: the training settings, `output_dir`, `params_commit` (the full commit the run started
+  from), `trained` (start to end),
   `selected_checkpoint` once `make ckpt` ran, and `language_batching_*` for a homog run;
 - metrics: the `train/*` curves every `eval_every_updates`, `lang/<language>/*` for a homog
   run, and `checkpoint_selection/<checkpoint>` (each milestone's dev score) from `make ckpt`;
@@ -411,12 +557,12 @@ defaults; shell-provided values win, so per node (inside `tmux` on each):
 ```bash
 # first, confirm the inter-node link is actually used (ConnectX-7); see configs/nccl-env.sh,
 # NCCL_SOCKET_IFNAME must match your real interface name:
-MASTER_ADDR=10.8.100.40 NODE_RANK=0 bash scripts/nccl_bandwidth_test.sh   # on node 0
-MASTER_ADDR=10.8.100.40 NODE_RANK=1 bash scripts/nccl_bandwidth_test.sh   # on node 1
+MASTER_ADDR=<node 0 address> NODE_RANK=0 bash scripts/nccl_bandwidth_test.sh   # on node 0
+MASTER_ADDR=<node 0 address> NODE_RANK=1 bash scripts/nccl_bandwidth_test.sh   # on node 1
 
 # then train:
-NNODES=2 NODE_RANK=0 MASTER_ADDR=10.8.100.40 make train MODEL=wavlm       # node 0 (rendezvous host)
-NNODES=2 NODE_RANK=1 MASTER_ADDR=10.8.100.40 make train MODEL=wavlm       # node 1
+NNODES=2 NODE_RANK=0 MASTER_ADDR=<node 0 address> make train MODEL=wavlm   # node 0 (rendezvous host)
+NNODES=2 NODE_RANK=1 MASTER_ADDR=<node 0 address> make train MODEL=wavlm   # node 1
 ```
 
 Copy the run folder (`models/<name>/`, including its `run.json`) to every node before resuming a
@@ -428,7 +574,7 @@ than letting their optimizers diverge).
 `dvc.yaml` describes the data stages and the default **mHuBERT-147** run
 (`mhubert147-copt-si-ta-200h-v2`, data `si-ta-200h`) end to end (its `vars` come from
 `params-mhubert147.yaml`); `dvc repro` runs whatever is stale. The other four models
-are driven by `make`, not DVC — there is no `dvc-<model>.yaml`. `pipeline.eval.benchmark` bridges
+are driven by `make`, not DVC; there is no `dvc-<model>.yaml`. `pipeline.eval.benchmark` bridges
 slsb's real output filename (`results_<upstream-with-/-as-__>.json`) to the fixed `metrics.json`
 path `dvc.yaml` and `report.py` expect. **Don't `dvc repro` blindly**, as it can retrain for
 hours.
@@ -449,7 +595,7 @@ make lint     # ruff check + format --check
 ## Layout
 
 Code is grouped by concern; a model differs from another only by its registry spec and its
-`params-<model>.yaml`, so there is no per-model trainer — the engine is per objective *family*.
+`params-<model>.yaml`, so there is no per-model trainer: the engine is per objective *family*.
 
 ```
 params-data.yaml            shared data selection + sharding
