@@ -73,6 +73,7 @@ from pipeline.common.checkpoints import (
 from pipeline.common.data_check import check_training_data
 from pipeline.common.datamodule import create_dataloader, create_language_dataloaders
 from pipeline.common.device import get_device
+from pipeline.common.provenance import require_committed_code
 from pipeline.common.schema import Params, add_run_args, load_params, variants_arg
 from pipeline.common.tracking import (
     CONFIG_FILE,
@@ -319,6 +320,7 @@ def train(
     # The shards must be the data the config names: checked on every rank, since each node
     # reads its own copy. (A test that injects a dataloader reads nothing from disk.)
     data_tags = check_training_data(params) if dataloader is None else {}
+    require_committed_code()  # no run on code no commit could reproduce (ALLOW_DIRTY=1)
 
     # ── Output dir + resume ──
     output_dir = Path(cfg.output_dir)

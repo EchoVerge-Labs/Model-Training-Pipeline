@@ -7,9 +7,12 @@ which is also its SLSB leaderboard row:
 
   tags       kind=adapted, family, base_model, slsb.model=<run name>, the name's slots (model,
              method, languages, hours, cnn, updates, passes_planned, batching, data, tag), the
-             data.* identity of the data trained on (pipeline.common.data_check), and a note
-  params     output_dir, params_commit, the training settings; at the end `trained`
-             (start to end), and from `make ckpt` `selected_checkpoint`
+             data.* identity of the data trained on (pipeline.common.data_check), the code each
+             segment trained with (code.commit / code.commit.from_update_<N> /
+             code.dirty.from_update_<N>, with the diff under code/ when dirty), and a note
+  params     output_dir, params_commit (the full commit the run started from), the training
+             settings; at the end `trained` (start to end), and from `make ckpt`
+             `selected_checkpoint`
   metrics    the training curves (train/*); from `make ckpt` checkpoint_selection/<checkpoint>
   artifacts  params.yaml (the merged config), pretrain_curves.csv, pretrain_metrics.json,
              pretrain_language_curves.csv (homog), kmeans_stats.json (HuBERT family),
@@ -27,7 +30,6 @@ leaderboard instead (pipeline.eval.benchmark).
 
 import json
 import os
-import subprocess
 import warnings
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,6 +39,7 @@ import yaml
 from pipeline.common.callbacks import MLflowLogger
 from pipeline.common.checkpoints import checkpoint_step
 from pipeline.common.naming import VERSION, changed_keys, fingerprint
+from pipeline.common.provenance import code_diff, code_version
 from pipeline.common.schema import Params
 from pipeline.models.registry import get_model_spec
 
@@ -102,15 +105,6 @@ def write_run_config(params: Params, raw: dict) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.safe_dump(raw, sort_keys=False))
     return path
-
-
-def git_commit() -> str:
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"], text=True, stderr=subprocess.DEVNULL
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
 
 
 def mlflow_config(config_path: str, params: Params | None = None) -> dict:
@@ -280,14 +274,33 @@ def start_training_run(
     id_file.parent.mkdir(parents=True, exist_ok=True)
     id_file.write_text(logger.run_id + "\n")
     logger.set_tags(run_tags(params))
+    version = code_version()
     logger.log_params(
         {
             "output_dir": params.pretrain.output_dir,
-            "params_commit": git_commit(),
+            "params_commit": version["commit"],  # the commit the run started from
             **run_params,
         }
     )
+    record_code_version(logger, params, version, resume_step)
     return logger
+
+
+def record_code_version(logger: MLflowLogger, params: Params, version: dict, step: int) -> None:
+    """Tag the code each segment of the run trained with (the start, then every resume), so
+    a resume on newer or uncommitted code is visible; a dirty tree's diff is uploaded."""
+    logger.set_tags(
+        {
+            "code.commit": version["commit"],
+            f"code.commit.from_update_{step}": version["commit"],
+            f"code.dirty.from_update_{step}": str(version["dirty"]).lower(),
+        }
+    )
+    if version["dirty"]:
+        diff = params.reports_dir / f"code-from-update-{step}.diff"
+        diff.parent.mkdir(parents=True, exist_ok=True)
+        diff.write_text(code_diff())
+        logger.log_artifact(str(diff), "code")
 
 
 def _supersede(run_id: str) -> None:

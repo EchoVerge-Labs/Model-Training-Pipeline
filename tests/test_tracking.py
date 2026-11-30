@@ -52,6 +52,9 @@ def test_a_resumed_run_continues_the_same_mlflow_run(setup, tmp_path):
 
     run = MlflowClient().get_run(run_id)
     assert run.info.status == "FINISHED" and run.info.run_name == "wavlm-large-copt-si-ta-200h-v2"
+    # each segment's code is tagged: the start and the resume (here outside a git checkout)
+    assert run.data.tags["code.commit.from_update_0"] == "unknown"
+    assert run.data.tags["code.commit.from_update_500"] == "unknown"
     assert run.data.tags["slsb.model"] == "wavlm-large-copt-si-ta-200h-v2"
     assert run.data.tags["kind"] == "adapted" and run.data.tags["family"] == "wavlm"
     assert run.data.tags["data"] == "si-ta-200h" and "trained" in run.data.params

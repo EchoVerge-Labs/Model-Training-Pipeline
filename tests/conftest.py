@@ -56,3 +56,11 @@ def pytest_runtest_call(item):
         if not torch.cuda.is_available() and _is_missing_gpu(exc):
             pytest.skip(_REASON)
         raise
+
+
+@pytest.fixture(autouse=True)
+def _allow_uncommitted_code(monkeypatch):
+    """Training refuses uncommitted code (pipeline.common.provenance.require_committed_code);
+    the suite runs on whatever the working tree holds, so it opts out. The tests of that
+    check remove this."""
+    monkeypatch.setenv("ALLOW_DIRTY", "1")

@@ -9,6 +9,7 @@ a data field.
 
 import hashlib
 import json
+import os
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,18 +31,69 @@ def utc_now() -> str:
     return datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# What counts as the code a run trains with: uncommitted or untracked changes here make the
+# working tree "dirty". Notes and results (reports/, research_notes/, data/) do not count.
+CODE_PATHS = (
+    "src",
+    "scripts",
+    "configs",
+    "Makefile",
+    "pyproject.toml",
+    "requirements.txt",
+    "dvc.yaml",
+    ":(glob)params-*.yaml",
+)
+
+
 def _git(*args: str) -> str | None:
     try:
-        return subprocess.check_output(["git", *args], text=True, stderr=subprocess.DEVNULL).strip()
+        return subprocess.check_output(["git", *args], text=True, stderr=subprocess.DEVNULL)
     except (OSError, subprocess.CalledProcessError):
         return None
 
 
 def code_version() -> dict:
-    """The full commit of the working tree, and whether tracked files differ from it."""
+    """The full commit checked out, and the code files that differ from it (uncommitted or
+    untracked). `dirty` is None outside a git checkout, where neither can be known."""
     commit = _git("rev-parse", "HEAD")
-    status = _git("status", "--porcelain", "--untracked-files=no")
-    return {"commit": commit or "unknown", "dirty": bool(status) if status is not None else None}
+    status = _git("status", "--porcelain", "--untracked-files=all", "--", *CODE_PATHS)
+    changed = [line[3:] for line in status.splitlines() if line.strip()] if status else []
+    return {
+        "commit": commit.strip() if commit else "unknown",
+        "dirty": bool(changed) if status is not None else None,
+        "changed": changed,
+    }
+
+
+def code_diff() -> str:
+    """The uncommitted changes to the code, with the content of untracked code files, so a
+    run trained on a dirty tree can still be reproduced."""
+    parts = [_git("diff", "HEAD", "--", *CODE_PATHS) or ""]
+    untracked = _git("ls-files", "--others", "--exclude-standard", "--", *CODE_PATHS) or ""
+    for name in untracked.splitlines():
+        path = Path(name)
+        if path.is_file() and path.stat().st_size <= 1_000_000:
+            parts.append(f"=== untracked file: {name} ===\n{path.read_text(errors='replace')}")
+    return "\n".join(part for part in parts if part)
+
+
+ALLOW_DIRTY = "ALLOW_DIRTY"
+
+
+def require_committed_code() -> dict:
+    """Stop a training run on uncommitted code, which no commit could reproduce later
+    (ALLOW_DIRTY=1 trains anyway; the diff is then saved with the run). Returns the version."""
+    version = code_version()
+    if version["dirty"] is None:
+        print("WARNING: not in a git checkout, so the code version cannot be recorded")
+    elif version["dirty"] and os.environ.get(ALLOW_DIRTY) != "1":
+        shown = ", ".join(version["changed"][:8]) + (" ..." if len(version["changed"]) > 8 else "")
+        raise SystemExit(
+            f"Refusing to train on uncommitted code ({shown}): no commit could reproduce this "
+            f"run. Commit the changes first, or set {ALLOW_DIRTY}=1 to train anyway (the diff "
+            f"is then saved with the run)."
+        )
+    return version
 
 
 def manifest_record(manifest: str | Path) -> dict:

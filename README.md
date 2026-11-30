@@ -131,6 +131,11 @@ belongs to another DagsHub training run or a leaderboard row (`ALLOW_EXISTING_NA
 it on purpose), and `make bench` stops before benchmarking when the protocol's leaderboard
 already has the row (`REPLACE=1` replaces it).
 
+`make train` also refuses to start on uncommitted code (changes under `src/`, `scripts/`,
+`configs/`, the params files, …), since no commit could reproduce such a run; `ALLOW_DIRTY=1`
+trains anyway and saves the diff with the run. Each start and resume tags the commit it ran on
+(`code.commit.from_update_<N>`) on the DagsHub run.
+
 e.g. `wavlm-large-copt-si-ta-200h-v2`, `hubert-large-copt-si-ta-200h-cnn-v2`,
 `xlsr300m-copt-si-ta-200h-homog-v2`, `hubert-large-lora-si-ta-200h-cnn-v2`,
 `wavlm-large-copt-si-ta-1h-v2-smoke`. `make name MODEL=… VARIANT=… TAG=…` prints it. A model's
