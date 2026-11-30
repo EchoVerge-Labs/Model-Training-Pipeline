@@ -13,7 +13,15 @@ from pathlib import Path
 import joblib
 
 from pipeline.common.device import get_device
+from pipeline.common.provenance import (
+    code_version,
+    sha256_file,
+    shard_identity,
+    sidecar,
+    utc_now,
+)
 from pipeline.common.schema import Params, add_run_args, variants_arg
+from pipeline.labels.fit_kmeans import read_kmeans_provenance
 from pipeline.labels.layer_features import (
     base_normalizes,
     layer_features,
@@ -31,6 +39,27 @@ def assign_cut(cut, km, extract) -> list[int]:
     return km.predict(feats).astype(int).tolist()
 
 
+def write_labels_provenance(
+    labels_path: Path, counts: dict, shards: dict, kmeans: dict, settings: dict
+) -> dict:
+    """Record next to the labels which shards they label and which k-means made them
+    (with the shards that k-means was fitted on), so training can check all three."""
+    record = {
+        "labels": {"path": str(labels_path), "sha256": sha256_file(labels_path), **counts},
+        "shards": shards,
+        "kmeans": {
+            "path": kmeans["kmeans"]["path"],
+            "sha256": kmeans["kmeans"]["sha256"],
+            "fitted_on": kmeans["fitted_on"],
+        },
+        **settings,
+        "code": code_version(),
+        "made_at": utc_now(),
+    }
+    sidecar(labels_path).write_text(json.dumps(record, indent=2) + "\n")
+    return record
+
+
 def main():
     parser = argparse.ArgumentParser()
     add_run_args(parser)
@@ -39,6 +68,8 @@ def main():
     params = Params.from_yaml(args.config, variants_arg(args.variant), args.tag)
     cfg = params.cluster
 
+    shards = shard_identity(params.shard.output_dir)
+    kmeans = read_kmeans_provenance(cfg.kmeans_output)
     km = joblib.load(cfg.kmeans_output)
     device = get_device()
     model = load_feature_model(params.pretrain.base_model, cfg.layer, device)
@@ -65,6 +96,13 @@ def main():
             if n_written % 1000 == 0:
                 print(f"  {n_written} cuts labelled")
     tmp_path.replace(out_path)
+    write_labels_provenance(
+        out_path,
+        {"cuts": n_written, "empty_cuts": n_empty},
+        shards,
+        kmeans,
+        {"base_model": params.pretrain.base_model, "layer": cfg.layer},
+    )
 
     if n_empty:
         print(f"WARNING: {n_empty} cuts produced no frames and were skipped")
