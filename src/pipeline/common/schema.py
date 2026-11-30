@@ -16,6 +16,7 @@ from pipeline.common.naming import (
     METHOD_TOKENS,
     VERSION,
     changed_keys,
+    check_run_name,
     check_tag,
     data_id,
     hours_str,
@@ -442,6 +443,7 @@ class Params(BaseModel):
     @model_validator(mode="after")
     def derive_names_and_paths(self):
         check_tag(self.tag)
+        check_run_name(self.run_name, MODEL_REGISTRY[self.model_key].slsb_name)
         self.pretrain.language_batching = self.pretrain.language_batching.resolve(
             self.select.languages
         )

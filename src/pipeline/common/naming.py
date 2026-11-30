@@ -69,6 +69,31 @@ def check_tag(tag: str | None) -> str | None:
     return tag
 
 
+def check_run_name(name: str | None, model: str) -> str | None:
+    """A hand-set name (`run_name:`) must still follow the convention where it matters: start
+    with the model, carry this pipeline version (-v<VERSION>), and never a pass count. It
+    replaces the derived name, so nothing else would stop it claiming another run's identity."""
+    if name is None:
+        return None
+    if not TAG_RE.fullmatch(name):
+        raise ValueError(f"run_name {name!r} must be lower-case letters, digits, '.' and '-'")
+    if not name.startswith(f"{model}-"):
+        raise ValueError(f"run_name {name!r} must start with the model's name, {model}-")
+    parts = name.split("-")
+    if f"v{VERSION}" not in parts:
+        raise ValueError(
+            f"run_name {name!r} must contain the pipeline version token -v{VERSION}, like every "
+            f"derived name (e.g. {model}-copt-si-ta-200h-v{VERSION}-<tag>)"
+        )
+    counts = [part for part in parts if re.fullmatch(r"[pv]\d+(?:\.\d+)?", part)]
+    if counts != [f"v{VERSION}"]:
+        raise ValueError(
+            f"run_name {name!r} contains {counts}: a name carries exactly one version token "
+            f"(-v{VERSION}) and no pass count (p<N>)"
+        )
+    return name
+
+
 def languages_token(languages) -> str:
     unknown = sorted(set(languages) - set(LANGUAGE_CODES))
     if unknown:

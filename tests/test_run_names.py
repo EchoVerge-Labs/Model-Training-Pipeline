@@ -343,3 +343,29 @@ def _repo(name):
 def test_load_raw_params_keeps_the_override_separate_from_the_derived_name():
     raw = load_raw_params("params-wavlm.yaml")
     assert raw["run"] == "wavlm-large-copt-si-ta-200h-v2" and raw.get("run_name") is None
+
+
+def test_a_hand_set_run_name_replaces_the_derived_one(tmp_path):
+    overlay = tmp_path / "name.yaml"
+    overlay.write_text(yaml.safe_dump({"run_name": "xlsr300m-copt-si-ta-200h-v2-baseline"}))
+    p = Params.from_yaml("params-xlsr.yaml", [str(overlay)])
+    assert p.run == "xlsr300m-copt-si-ta-200h-v2-baseline"
+    assert p.pretrain.output_dir == "models/xlsr300m-copt-si-ta-200h-v2-baseline"
+
+
+@pytest.mark.parametrize(
+    ("name", "problem"),
+    [
+        ("xlsr300m-copt-si-ta-200h", "must contain the pipeline version"),
+        ("xlsr300m-copt-si-ta-200h-p19-v2", "no pass count"),
+        ("xlsr300m-copt-si-ta-200h-v1", "must contain the pipeline version"),
+        ("xlsr300m-copt-si-ta-200h-v2-v3", "exactly one version"),
+        ("wavlm-large-copt-si-ta-200h-v2", "must start with the model"),
+        ("XLSR300m-copt-v2", "lower-case"),
+    ],
+)
+def test_a_hand_set_run_name_must_follow_the_convention(tmp_path, name, problem):
+    overlay = tmp_path / "name.yaml"
+    overlay.write_text(yaml.safe_dump({"run_name": name}))
+    with pytest.raises(ValueError, match=problem):
+        Params.from_yaml("params-xlsr.yaml", [str(overlay)])
