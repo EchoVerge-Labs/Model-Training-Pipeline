@@ -86,9 +86,11 @@ make labels     MODEL=wavlm      # a cluster id for every frame of every trainin
 #  -> data/labels/wavlm-large-L18-k500-si-ta-200h.jsonl.gz (+ .provenance.json)
 ```
 
-`make fit-kmeans` refuses to overwrite an existing k-means (`FORCE=1` refits; then run
-`make labels` again). `make labels` refuses a k-means fitted on other shards. The contrastive
-models (`xlsr`, `wav2vec2`) have no k-means: skip this part for them.
+Both are safe to run again: each prints `... is up to date ...; nothing to do` when its output
+was already made from the current shards (and, for labels, the current k-means). An existing
+k-means fitted on other shards is refused rather than overwritten (`FORCE=1` refits it; the next
+`make labels` then relabels on its own). `make labels` refuses a k-means fitted on other
+shards. The contrastive models (`xlsr`, `wav2vec2`) have no k-means: skip this part for them.
 
 **Every model**, once per SLSB protocol: the frozen baseline's leaderboard row, which
 `make report` compares runs against.
@@ -361,7 +363,8 @@ tags on its DagsHub run.
 pipeline version and a fingerprint of the config; `make train`, `ckpt` and `bench` stop if the
 folder belongs to a different config or version, or holds checkpoints without a `run.json`.
 `make select` refuses to replace a selection with a different one (`FORCE=1` does it on
-purpose), and `make fit-kmeans` refuses to overwrite an existing k-means (`FORCE=1` refits).
+purpose), and `make fit-kmeans` refuses to overwrite a k-means fitted on other shards
+(`FORCE=1` refits).
 
 ### New selections
 

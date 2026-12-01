@@ -17,6 +17,7 @@ from sklearn.cluster import MiniBatchKMeans
 from pipeline.common.device import get_device
 from pipeline.common.provenance import (
     code_version,
+    read_kmeans_provenance,
     sha256_file,
     shard_identity,
     sidecar,
@@ -89,6 +90,22 @@ def write_kmeans_provenance(kmeans_path: Path, fitted_on: dict, settings: dict) 
     return record
 
 
+def kmeans_up_to_date(kmeans_path: Path, shar_dir: str, data_id: str, settings: dict) -> bool:
+    """True if the k-means model's record shows it was fitted on the current shards of
+    `data_id` with these settings, so fitting again would only reproduce it."""
+    try:
+        record = read_kmeans_provenance(kmeans_path)
+        shards = shard_identity(shar_dir)
+    except SystemExit:
+        return False
+    fitted_on = record["fitted_on"]
+    return (
+        fitted_on.get("data_id") == data_id
+        and fitted_on.get("cuts_sha256") == shards["cuts_sha256"]
+        and all(record.get(key) == value for key, value in settings.items())
+    )
+
+
 def main():
     parser = argparse.ArgumentParser()
     add_run_args(parser)
@@ -98,12 +115,23 @@ def main():
     params = Params.from_yaml(args.config, variants_arg(args.variant), args.tag)
     cfg = params.cluster
     out_path = Path(cfg.kmeans_output)
-    if out_path.exists() and not args.force:
-        raise SystemExit(
-            f"{out_path} already exists (k-means on {params.kmeans_data_id}); every run on that "
-            f"data uses it. Pass --force (make fit-kmeans FORCE=1) to refit it."
-        )
     shar_dir = f"data/shars/{params.kmeans_data_id}"
+    settings = {
+        "base_model": params.pretrain.base_model,
+        "layer": cfg.layer,
+        "num_clusters": cfg.num_clusters,
+        "seed": cfg.seed,
+    }
+    if out_path.exists() and not args.force:
+        if kmeans_up_to_date(out_path, shar_dir, params.kmeans_data_id, settings):
+            print(f"{out_path} is up to date with {shar_dir}; nothing to do (FORCE=1 refits)")
+            return
+        raise SystemExit(
+            f"{out_path} already exists (k-means on {params.kmeans_data_id}) but its record does "
+            f"not show it was fitted on the current {shar_dir} with these settings; every run "
+            f"on that data uses it. Pass --force (make fit-kmeans FORCE=1) to refit it, then "
+            f"re-run `make labels`."
+        )
     fitted_on = shard_identity(shar_dir)  # before the feature pass, which takes a while
     print(f"Fitting {out_path} on {shar_dir}")
     device = get_device()
@@ -129,12 +157,6 @@ def main():
     out_path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(km, out_path)
     print(f"Saved k-means model to {out_path}")
-    settings = {
-        "base_model": params.pretrain.base_model,
-        "layer": cfg.layer,
-        "num_clusters": cfg.num_clusters,
-        "seed": cfg.seed,
-    }
     provenance = write_kmeans_provenance(out_path, fitted_on, settings)
 
     _, counts = np.unique(km.labels_, return_counts=True)

@@ -102,19 +102,19 @@ pull:  ## copy the selected clips from the Drive mount to data/raw/
 shard:  ## shard WAVs into Lhotse Shar tarballs (skipped when up to date; FORCE=1 to rebuild)
 	$(PYTHON) -m pipeline.data.shard --config $(DATA_CONFIG) $(RUN_ARGS) $(if $(FORCE),--force)
 
-fit-kmeans:  ## fit k-means on layer features of MODEL's base model -> models/kmeans/ (FORCE=1 to refit)
+fit-kmeans:  ## fit k-means on layer features of MODEL's base model -> models/kmeans/ (skipped when up to date; FORCE=1 refits)
 	$(REQUIRE_MODEL)
 ifndef HAS_KMEANS
 	$(error MODEL=$(MODEL) uses a contrastive objective and has no k-means step)
 endif
 	$(PYTHON) -m pipeline.labels.fit_kmeans --config $(CONFIG) $(RUN_ARGS) $(if $(FORCE),--force)
 
-labels:  ## assign cluster-id pseudo-labels to every training cut (needs `make fit-kmeans` first)
+labels:  ## assign cluster-id pseudo-labels to every training cut (needs `make fit-kmeans` first; skipped when up to date; FORCE=1 relabels)
 	$(REQUIRE_MODEL)
 ifndef HAS_KMEANS
 	$(error MODEL=$(MODEL) uses a contrastive objective and has no cluster labels)
 endif
-	$(PYTHON) -m pipeline.labels.assign_cluster_labels --config $(CONFIG) $(RUN_ARGS)
+	$(PYTHON) -m pipeline.labels.assign_cluster_labels --config $(CONFIG) $(RUN_ARGS) $(if $(FORCE),--force)
 
 train:  ## continued pre-training of MODEL -> models/<run>/, reports/<run>/ (HuBERT family: `make labels` first)
 	$(REQUIRE_MODEL)

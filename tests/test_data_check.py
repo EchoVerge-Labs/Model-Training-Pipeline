@@ -96,3 +96,22 @@ def test_kmeans_fitted_on_an_older_set_of_the_same_shards_is_refused(run):
         check_kmeans_fit(params, read_kmeans_provenance(tmp_path / "km.joblib"), current)
     with pytest.raises(SystemExit, match="older set of si-1h shards"):
         check_training_data(params)
+
+
+def test_kmeans_and_labels_are_up_to_date_only_for_the_current_shards(run):
+    """make fit-kmeans / make labels skip only outputs that would come out the same."""
+    from pipeline.common.provenance import read_kmeans_provenance, shard_identity
+    from pipeline.labels.assign_cluster_labels import labels_up_to_date
+    from pipeline.labels.fit_kmeans import kmeans_up_to_date
+
+    _, tmp_path = run
+    shars, km, labels = tmp_path / "shars", tmp_path / "km.joblib", tmp_path / "labels.jsonl.gz"
+    assert kmeans_up_to_date(km, str(shars), "si-1h", {})
+    assert not kmeans_up_to_date(km, str(shars), "si-ta-200h", {})  # another selection's
+    assert not kmeans_up_to_date(km, str(shars), "si-1h", {"layer": 18})  # other settings
+
+    shards, kmeans = shard_identity(shars), read_kmeans_provenance(km)
+    assert labels_up_to_date(labels, shards, kmeans, {})
+    assert not labels_up_to_date(labels, {**shards, "cuts_sha256": "0" * 64}, kmeans, {})
+    labels.write_bytes(labels.read_bytes() + b"\n")  # changed after it was written
+    assert not labels_up_to_date(labels, shards, kmeans, {})
