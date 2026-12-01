@@ -51,8 +51,11 @@ def test_a_resumed_run_continues_the_same_mlflow_run(setup, tmp_path):
     tracking.finish_training_run(again, config, True, {"pretrain_curves.csv": curves})
 
     run = MlflowClient().get_run(run_id)
-    assert run.info.status == "FINISHED" and run.info.run_name == "wavlm-large-copt-si-ta-200h"
-    assert run.data.tags["slsb.model"] == "wavlm-large-copt-si-ta-200h"
+    assert run.info.status == "FINISHED" and run.info.run_name == "wavlm-large-copt-si-ta-200h-v2"
+    # each segment's code is tagged: the start and the resume (here outside a git checkout)
+    assert run.data.tags["code.commit.from_update_0"] == "unknown"
+    assert run.data.tags["code.commit.from_update_500"] == "unknown"
+    assert run.data.tags["slsb.model"] == "wavlm-large-copt-si-ta-200h-v2"
     assert run.data.tags["kind"] == "adapted" and run.data.tags["family"] == "wavlm"
     assert run.data.tags["data"] == "si-ta-200h" and "trained" in run.data.params
     steps = [m.step for m in MlflowClient().get_metric_history(run_id, "train/loss")]
@@ -96,3 +99,58 @@ def test_the_merged_config_decides_where_the_run_is_logged(setup, tmp_path):
     assert logger is not None and logger.enabled
     assert mlflow.get_tracking_uri() == merged["mlflow"]["tracking_uri"]
     tracking.finish_training_run(logger, str(plain), True, {})
+
+
+def _leaderboard_row(uri: str, name: str, protocol: str = "v0.5") -> str:
+    client = MlflowClient(tracking_uri=uri)
+    experiment = client.get_experiment_by_name(f"slsb-{protocol}")
+    experiment_id = (
+        experiment.experiment_id if experiment else client.create_experiment(f"slsb-{protocol}")
+    )
+    run = client.create_run(experiment_id, tags={"slsb.model": name})
+    client.set_terminated(run.info.run_id)
+    return run.info.run_id
+
+
+def test_a_new_run_refuses_a_name_another_training_run_already_has(setup, monkeypatch):
+    params, config = setup
+    first = tracking.start_training_run(params, config, 0, {})
+    mlflow.end_run(status="KILLED")
+    # the folder (and with it the run id) is gone, but the old run still has the name
+    (Path(params.pretrain.output_dir) / tracking.RUN_ID_FILE).unlink()
+    with pytest.raises(SystemExit, match=f"already used by training run {first.run_id}"):
+        tracking.start_training_run(params, config, 0, {})
+
+    monkeypatch.setenv(tracking.ALLOW_EXISTING_NAME, "1")
+    again = tracking.start_training_run(params, config, 0, {})
+    assert again is not None and again.run_id != first.run_id
+
+
+def test_a_new_run_refuses_a_name_already_on_the_leaderboard(setup, tmp_path):
+    params, config = setup
+    leaderboard = f"sqlite:///{tmp_path / 'leaderboard.db'}"
+    raw = yaml.safe_load(Path(config).read_text())
+    raw["mlflow"]["leaderboard_uri"] = leaderboard
+    Path(config).write_text(yaml.safe_dump(raw))
+    row = _leaderboard_row(leaderboard, params.run)
+    with pytest.raises(SystemExit, match=f"leaderboard row {row} in slsb-v0.5"):
+        tracking.start_training_run(params, config, 0, {})
+
+
+def test_bench_stops_before_running_when_the_row_already_exists(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from pipeline.eval.benchmark import protocol_of, refuse_existing_row
+
+    assert protocol_of("0.5.0") == "v0.5"
+    monkeypatch.setenv("DAGSHUB_USER", "user")
+    monkeypatch.setenv("DAGSHUB_TOKEN", "token")
+    uri = f"sqlite:///{tmp_path / 'leaderboard.db'}"
+    plan = SimpleNamespace(
+        name="wavlm-large-copt-si-ta-200h-v2", leaderboard_uri=uri, slsb_version="0.5.0"
+    )
+    _leaderboard_row(uri, plan.name, protocol="v0.4")  # another protocol: a re-benchmark is fine
+    refuse_existing_row(plan)
+    _leaderboard_row(uri, plan.name, protocol="v0.5")
+    with pytest.raises(SystemExit, match="REPLACE=1"):
+        refuse_existing_row(plan)

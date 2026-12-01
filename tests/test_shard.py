@@ -1,5 +1,6 @@
 """shard: manifest -> cuts -> Lhotse Shar, on synthetic audio (needs lhotse)."""
 
+import hashlib
 import json
 
 import numpy as np
@@ -9,6 +10,7 @@ pytest.importorskip("lhotse")
 import soundfile as sf
 from lhotse import CutSet
 
+from pipeline.common.provenance import manifest_record, read_provenance
 from pipeline.data.shard import (
     concatenate_short_cuts,
     load_manifest_as_cuts,
@@ -71,6 +73,62 @@ def test_manifest_to_cuts_to_shar_round_trip(tmp_path):
     # the merged cut got a deterministic id (not a random UUID) and its own audio
     assert sorted(c.id for c in back if c.id.startswith("concat-")) == ["concat-short-0-x6"]
     assert all(c.load_audio().shape[-1] > 0 for c in back)
+
+
+def test_resharding_replaces_the_previous_shards(tmp_path):
+    """A smaller re-shard must not leave the earlier set's extra shards behind."""
+    manifest, raw = _make(
+        tmp_path, [(f"c{i}", f"Sinhala/drama/vid{i}/c.wav", 6.0, f"src{i}") for i in range(3)]
+    )
+    cuts = load_manifest_as_cuts(str(manifest), str(raw))
+    out = tmp_path / "shars" / "si-1h"
+    shard_cuts(cuts, str(out), shard_size=1, audio_format="flac", languages=["sinhala"])
+    assert len(list(out.glob("cuts.*.jsonl.gz"))) == 3
+
+    shard_cuts(cuts.subset(first=1), str(out), shard_size=1, audio_format="flac")
+    assert len(list(out.glob("cuts.*.jsonl.gz"))) == 1
+    assert [c.id for c in CutSet.from_shar(in_dir=str(out))] == ["c0"]
+    assert sorted(p.name for p in out.parent.iterdir()) == ["si-1h"]  # no .tmp / .old left
+
+
+def test_shards_in_the_wrong_language_never_replace_a_good_set(tmp_path):
+    manifest, raw = _make(tmp_path, [("a", "Sinhala/drama/vidA/a.wav", 6.0, "src")])
+    cuts = load_manifest_as_cuts(str(manifest), str(raw))
+    out = tmp_path / "shars" / "si-1h"
+    shard_cuts(cuts, str(out), shard_size=1, audio_format="flac", languages=["sinhala"])
+    before = sorted(p.name for p in out.iterdir())
+
+    with pytest.raises(ValueError, match="expected only"):
+        shard_cuts(cuts, str(out), shard_size=1, audio_format="flac", languages=["tamil"])
+    assert sorted(p.name for p in out.iterdir()) == before
+
+
+def test_provenance_records_the_manifest_and_what_the_shards_hold(tmp_path):
+    manifest, raw = _make(
+        tmp_path, [(f"c{i}", f"Sinhala/drama/vid{i}/c.wav", 6.0, f"src{i}") for i in range(3)]
+    )
+    cuts = load_manifest_as_cuts(str(manifest), str(raw))
+    record = {"data_id": "si-1h", "manifest": manifest_record(manifest)}
+    out = tmp_path / "shars" / "si-1h"
+    shard_cuts(cuts, str(out), shard_size=2, audio_format="flac", record=record)
+
+    prov = read_provenance(out)
+    assert prov["data_id"] == "si-1h"
+    assert prov["manifest"]["sha256"] == hashlib.sha256(manifest.read_bytes()).hexdigest()
+    assert prov["manifest"]["clips"] == 3
+    assert prov["shards"]["cuts"] == 3
+    assert prov["shards"]["hours_by_language"] == {"sinhala": round(18.0 / 3600, 4)}
+    files = prov["shards"]["files"]
+    assert sorted(files) == sorted(p.name for p in out.iterdir())
+    assert len(CutSet.from_shar(in_dir=str(out))) == 3  # the record does not upset Lhotse
+    for name, entry in files.items():
+        if name.startswith("cuts."):
+            assert entry["sha256"] == hashlib.sha256((out / name).read_bytes()).hexdigest()
+
+    # The content hash identifies the data, so re-sharding the same cuts reproduces it.
+    again = tmp_path / "again" / "si-1h"
+    shard_cuts(cuts, str(again), shard_size=2, audio_format="flac", record=record)
+    assert read_provenance(again)["shards"]["cuts_sha256"] == prov["shards"]["cuts_sha256"]
 
 
 def test_repeated_clip_id_is_an_error(tmp_path):
@@ -147,3 +205,25 @@ def test_shuffle_is_seeded_and_mixes_sources_without_losing_clips(tmp_path):
     assert [c.id for c in shuffled] != [c.id for c in shuffle_cuts(cuts, seed=8)]
     first_shard = [c.custom["channel_id"] for c in list(shuffled)[:8]]
     assert set(first_shard) == {"srcA", "srcB"}  # no longer one source per shard
+
+
+def test_shards_are_up_to_date_only_for_the_same_manifest_settings_and_files(tmp_path):
+    from pipeline.data.shard import shards_up_to_date
+
+    manifest, raw = _make(
+        tmp_path, [(f"c{i}", f"Sinhala/drama/vid{i}/c.wav", 6.0, f"src{i}") for i in range(3)]
+    )
+    cuts = load_manifest_as_cuts(str(manifest), str(raw))
+    settings = {"select_seed": 1, "shard_params": {"shard_size": 2}}
+    out = tmp_path / "shars" / "si-1h"
+    assert not shards_up_to_date(out, manifest, settings)  # nothing there yet
+    record = {"data_id": "si-1h", "manifest": manifest_record(manifest), **settings}
+    shard_cuts(cuts, str(out), shard_size=2, audio_format="flac", record=record)
+
+    assert shards_up_to_date(out, manifest, settings)
+    assert not shards_up_to_date(out, manifest, {**settings, "select_seed": 2})
+    manifest.write_text(manifest.read_text() + "\n")
+    assert not shards_up_to_date(out, manifest, settings)  # another manifest
+    manifest.write_text(manifest.read_text()[:-1])
+    next(out.glob("cuts.*.jsonl.gz")).unlink()
+    assert not shards_up_to_date(out, manifest, settings)  # a shard went missing

@@ -23,8 +23,8 @@ from pipeline.common.schema import (
     ShardConfig,
 )
 from pipeline.common.tracking import RUN_FILE, run_record
-from pipeline.data.shard import shard_cuts
 from pipeline.training.masked_prediction import train
+from tests.data_records import record_labels, shard_with_record
 
 K = 6
 
@@ -60,11 +60,12 @@ def _setup(tmp_path):
         frames = int(model._get_feat_extract_output_lengths(n))
         labels[f"c{i}"] = rng.integers(0, K, frames).tolist()
     shars = tmp_path / "shars"
-    shard_cuts(CutSet.from_cuts(cuts), str(shars), shard_size=4, audio_format="flac")
+    shard_with_record(CutSet.from_cuts(cuts), shars, tmp_path / "manifest", "si-1h", 4)
     labels_path = tmp_path / "labels.jsonl.gz"
     with gzip.open(labels_path, "wt", encoding="utf-8") as f:
         for cid, lab in labels.items():
             f.write(json.dumps({"id": cid, "labels": lab}) + "\n")
+    record_labels(labels_path, shars, tmp_path / "km.joblib")
     return base, shars, labels_path
 
 
@@ -83,6 +84,7 @@ def _params(tmp_path, base, shars, labels_path, max_updates):
             exclude_channels_file="unused",
             drive_root="unused",
             drive_index_path="unused",
+            manifest_dir=str(tmp_path / "manifest"),
         ),
         shard=ShardConfig(
             shard_size=4,
@@ -97,7 +99,7 @@ def _params(tmp_path, base, shars, labels_path, max_updates):
             seed=1,
             sample_hours=1.0,
             max_frames=1000,
-            kmeans_output="unused",
+            kmeans_output=str(tmp_path / "km.joblib"),
             labels_output=str(labels_path),
         ),
         pretrain=PretrainConfig(
@@ -113,6 +115,11 @@ def _params(tmp_path, base, shars, labels_path, max_updates):
             max_grad_norm=1.0,
             utterance_mix_prob=0.5,
             layerdrop=0.0,  # overrides the checkpoint's 0.1 (see the assert below)
+            # the large models' values; activation 0.0 differs from this base's 0.1
+            hidden_dropout=0.1,
+            attention_dropout=0.1,
+            activation_dropout=0.0,
+            feat_proj_dropout=0.1,
             head_lr_mult=10.0,
             target_batch_seconds=2,
             per_device_max_seconds=1,
@@ -150,15 +157,20 @@ def test_train_runs_checkpoints_atomically_and_resumes(tmp_path, monkeypatch, ca
     state = torch.load(ckpt / STATE_FILE, map_location="cpu")
     lrs = sorted({g["lr_mult"] for g in state["optimizer"]["param_groups"]})
     assert lrs == [1.0, 10.0]  # head trains at head_lr_mult x the encoder LR
-    assert WavLMModel.from_pretrained(out).config.layerdrop == 0.0  # pretrain.layerdrop applied
+    saved = WavLMModel.from_pretrained(out).config
+    assert saved.layerdrop == 0.0  # pretrain.layerdrop applied
+    assert saved.activation_dropout == 0.0  # and the dropouts (the base has 0.1)
 
     curves = _report(tmp_path, "pretrain_curves.csv").read_text().splitlines()
     assert curves[0].startswith("step,loss,masked_accuracy,unmasked_accuracy,pred_perplexity")
     assert [int(r.split(",")[0]) for r in curves[1:]] == [2, 4]
 
     capsys.readouterr()
+    first = _params(tmp_path, base, shars, labels_path, max_updates=4)
     longer = _params(tmp_path, base, shars, labels_path, max_updates=6)
-    # a longer schedule is another config: hand the run folder over deliberately
+    # a longer schedule is another config with its own name (-u6, not -u4): continue the
+    # first run's folder and name deliberately
+    longer = longer.model_copy(update={"run_name": first.run})
     (tmp_path / "out" / RUN_FILE).write_text(json.dumps(run_record(longer)))
     train(longer)
     printed = capsys.readouterr().out

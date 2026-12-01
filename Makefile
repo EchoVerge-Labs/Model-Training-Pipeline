@@ -43,7 +43,7 @@ else
 endif
 
 # A run's name is derived from its config (pipeline.common.naming):
-#   <model>-<method>-si-ta-<hours>h[-cnn][-p<N>][-homog][-<tag>]   e.g. wavlm-large-copt-si-ta-200h
+#   <model>-<method>-si-ta-<hours>h[-cnn][-homog][-u<N>]-v<N>[-<tag>]   e.g. wavlm-large-copt-si-ta-200h-v2
 # VARIANT= overlays the params file (comma-separated: VARIANT=configs/variants/cnn.yaml,...),
 # TAG= adds a free-text suffix. Pass the SAME MODEL/VARIANT/TAG to every stage of a run.
 VARIANT ?=
@@ -93,28 +93,28 @@ snapshot:  ## pull catalog from Google Sheet
 index:  ## index every wav on the Drive mount (relpath + size)
 	$(PYTHON) -m pipeline.data.drive_index --config $(DATA_CONFIG)
 
-select:  ## select the training subset (needs `make index` first)
-	$(PYTHON) -m pipeline.data.select --config $(DATA_CONFIG) $(RUN_ARGS)
+select:  ## select the training subset (needs `make index` first; FORCE=1 to replace a different selection)
+	$(PYTHON) -m pipeline.data.select --config $(DATA_CONFIG) $(RUN_ARGS) $(if $(FORCE),--force)
 
 pull:  ## copy the selected clips from the Drive mount to data/raw/
 	$(PYTHON) -m pipeline.data.materialise --config $(DATA_CONFIG) $(RUN_ARGS)
 
-shard:  ## shard WAVs into Lhotse Shar tarballs
-	$(PYTHON) -m pipeline.data.shard --config $(DATA_CONFIG) $(RUN_ARGS)
+shard:  ## shard WAVs into Lhotse Shar tarballs (skipped when up to date; FORCE=1 to rebuild)
+	$(PYTHON) -m pipeline.data.shard --config $(DATA_CONFIG) $(RUN_ARGS) $(if $(FORCE),--force)
 
-fit-kmeans:  ## fit k-means on layer features of MODEL's base model -> models/kmeans/ (FORCE=1 to refit)
+fit-kmeans:  ## fit k-means on layer features of MODEL's base model -> models/kmeans/ (skipped when up to date; FORCE=1 refits)
 	$(REQUIRE_MODEL)
 ifndef HAS_KMEANS
 	$(error MODEL=$(MODEL) uses a contrastive objective and has no k-means step)
 endif
 	$(PYTHON) -m pipeline.labels.fit_kmeans --config $(CONFIG) $(RUN_ARGS) $(if $(FORCE),--force)
 
-labels:  ## assign cluster-id pseudo-labels to every training cut (needs `make fit-kmeans` first)
+labels:  ## assign cluster-id pseudo-labels to every training cut (needs `make fit-kmeans` first; skipped when up to date; FORCE=1 relabels)
 	$(REQUIRE_MODEL)
 ifndef HAS_KMEANS
 	$(error MODEL=$(MODEL) uses a contrastive objective and has no cluster labels)
 endif
-	$(PYTHON) -m pipeline.labels.assign_cluster_labels --config $(CONFIG) $(RUN_ARGS)
+	$(PYTHON) -m pipeline.labels.assign_cluster_labels --config $(CONFIG) $(RUN_ARGS) $(if $(FORCE),--force)
 
 train:  ## continued pre-training of MODEL -> models/<run>/, reports/<run>/ (HuBERT family: `make labels` first)
 	$(REQUIRE_MODEL)

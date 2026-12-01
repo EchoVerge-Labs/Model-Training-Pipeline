@@ -10,6 +10,15 @@ pretrain:
   base_model: facebook/wav2vec2-large-lv60  # monolingual (English) counterpart to XLS-R
   precision: bf16
   freeze_feature_encoder: true   # false = full CoPT, the CNN trains too (more memory; check `make phase0`)
+  # Regularisation, passed to from_pretrained (pipeline.training.regularization). These are
+  # facebook/wav2vec2-large-lv60's config.json values, which main's trainers already used;
+  # its original pre-training used: LayerDrop 0, dropout 0, attention 0.1, input/feature 0.1.
+  layerdrop: 0.0
+  hidden_dropout: 0.1
+  attention_dropout: 0.1
+  activation_dropout: 0.1
+  feat_proj_dropout: 0.1
+  feat_quantizer_dropout: 0.0       # dropout on the features fed to the quantizer
 
   max_updates: 13500          # ~30 passes over 200h (was 50000 / 111 passes)
   warmup_updates: 1000        # ~8% (was 4000)
@@ -74,3 +83,5 @@ benchmark:
 mlflow:
   tracking_uri: https://dagshub.com/EchoVerge-LABS/Model-Training-Pipeline.mlflow
   experiment_name: ssl-pretraining
+  # the SLSB leaderboard: a new run's name must not already name a row there
+  leaderboard_uri: https://dagshub.com/EchoVerge-LABS/SLSB-benchmark.mlflow

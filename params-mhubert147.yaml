@@ -25,7 +25,14 @@ pretrain:
   base_model: utter-project/mHuBERT-147
   precision: bf16
   freeze_feature_encoder: true   # false = full CoPT, the CNN trains too (more memory; check `make phase0`)
-  layerdrop: 0.1              # same as main: XLS-R's stock config value (HuBERT/WavLM stock is 0.1 too)
+  # Regularisation, passed to from_pretrained (pipeline.training.regularization). These are
+  # utter-project/mHuBERT-147's config.json values, which main's trainers already used;
+  # its original pre-training used: LayerDrop 0.05, dropout 0.1, attention 0.1, activation 0.0.
+  layerdrop: 0.1
+  hidden_dropout: 0.1
+  attention_dropout: 0.1
+  activation_dropout: 0.1
+  feat_proj_dropout: 0.1
 
   max_updates: 13500          # ~30 passes over 200h (was 50000 / 111 passes)
   warmup_updates: 1000        # ~8% (was 4000)
@@ -77,3 +84,5 @@ benchmark:
 mlflow:
   tracking_uri: https://dagshub.com/EchoVerge-LABS/Model-Training-Pipeline.mlflow
   experiment_name: ssl-pretraining
+  # the SLSB leaderboard: a new run's name must not already name a row there
+  leaderboard_uri: https://dagshub.com/EchoVerge-LABS/SLSB-benchmark.mlflow

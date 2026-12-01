@@ -11,14 +11,14 @@ This only drives the SLSB-benchmark repository -- its own `slsb run` and its own
    per model in the `slsb-<protocol>` experiment of SLSB-benchmark.mlflow (the leaderboard),
    with kind, family, base model, checkpoint step and hours of continued pre-training. A run's
    row then gets the same name-slot tags as its ssl-pretraining run (method, languages, hours,
-   cnn, passes, batching, data, tag). Without the credentials the results stay local and the
+   cnn, updates, passes_planned, batching, data, tag). Without the credentials the results stay local and the
    exact logging command is printed.
 
   python -m pipeline.eval.benchmark --config params-wavlm.yaml                 # the run
   python -m pipeline.eval.benchmark --config params-wavlm.yaml --variant configs/variants/cnn.yaml
   python -m pipeline.eval.benchmark --config params-wavlm.yaml --frozen        # its base model
   python -m pipeline.eval.benchmark --config params-wavlm.yaml \\
-      --upstream models/wavlm-large-copt-si-ta-200h/checkpoint-9000 --name <row name>
+      --upstream models/wavlm-large-copt-si-ta-200h-v2/checkpoint-9000 --name <row name>
 
 By default it benchmarks the run's selected checkpoint (models/<run>/selected) under the run's
 name into reports/<run>/bench/. --frozen benchmarks the model's base as its frozen row (e.g.
@@ -85,6 +85,34 @@ def require_complete_pretraining(params: Params, allow_incomplete: bool = False)
             f"refusing to benchmark {params.run}: pre-training is incomplete "
             f"({path}: final_step={metrics.get('final_step')}, completed=false) -- finish "
             f"`make train` first, or pass --allow-incomplete."
+        )
+
+
+def protocol_of(slsb_version: str) -> str:
+    """The leaderboard protocol of an slsb release: 0.5.0 -> v0.5 (experiment slsb-v0.5)."""
+    major, minor = slsb_version.split(".")[:2]
+    return f"v{major}.{minor}"
+
+
+def refuse_existing_row(plan: "Plan") -> None:
+    """Stop before benchmarking when the row's name is already on this protocol's
+    leaderboard: SLSB would refuse to log it only after the whole benchmark has run.
+    Replacing a row is REPLACE=1 (`--replace`); without DagsHub access this only warns."""
+    from pipeline.common.tracking import leaderboard_rows_named
+
+    if not (os.environ.get("DAGSHUB_USER") and os.environ.get("DAGSHUB_TOKEN")):
+        return  # the results will not be logged either (see main)
+    protocol = protocol_of(plan.slsb_version)
+    try:
+        rows = leaderboard_rows_named(plan.name, plan.leaderboard_uri, protocol)
+    except Exception as e:  # noqa: BLE001
+        warnings.warn(f"could not check the leaderboard for an existing {plan.name} row: {e}")
+        return
+    if rows:
+        raise SystemExit(
+            f"slsb-{protocol} already has a row named {plan.name} "
+            f"({', '.join(row_id for _, row_id in rows)}), so the result could not be logged. "
+            f"To replace that row, run with REPLACE=1; for a different row, give NAME=..."
         )
 
 
@@ -355,6 +383,9 @@ def main(argv: list[str] | None = None) -> int:
         require_complete_pretraining(params, args.allow_incomplete)
         if not Path(plan.upstream).is_dir():
             raise SystemExit(f"ERROR: {plan.upstream} does not exist -- run `make ckpt` first")
+
+    if log_cmd is not None and not (args.no_log or args.replace):
+        refuse_existing_row(plan)
 
     rc = subprocess.call(run_cmd)
     if rc != 0:

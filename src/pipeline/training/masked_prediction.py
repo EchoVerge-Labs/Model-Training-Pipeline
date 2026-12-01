@@ -63,8 +63,10 @@ from pipeline.common.checkpoints import (
     prune_checkpoints,
     save_checkpoint,
 )
+from pipeline.common.data_check import check_training_data
 from pipeline.common.datamodule import create_dataloader, create_language_dataloaders
 from pipeline.common.device import get_device
+from pipeline.common.provenance import require_committed_code
 from pipeline.common.schema import Params, add_run_args, load_params, variants_arg
 from pipeline.common.tracking import (
     CONFIG_FILE,
@@ -90,6 +92,7 @@ from pipeline.training.language_batching import (
     log_languages,
 )
 from pipeline.training.masked_model import MaskedPredictionModel
+from pipeline.training.regularization import check_loaded, regularization
 
 # Must be set before the first CUDA allocation. Less fragmentation on the GB10's
 # unified memory (same as main's wav2vec2 run).
@@ -242,6 +245,11 @@ def train(
     device = get_device(local_rank)
     torch.cuda.set_per_process_memory_fraction(cfg.max_gpu_memory_fraction, device)
 
+    # Checked before the run folder is claimed, so a refused start leaves nothing behind.
+    # The shards (and labels, k-means) must be the data the config names: checked on every
+    # rank, since each node reads its own copy.
+    data_tags = check_training_data(params)
+    require_committed_code()  # no run on code no commit could reproduce (ALLOW_DIRTY=1)
     # models/<run>/run.json: this folder is this config's, or the run stops here.
     claim_run_folder(params, write=int(os.environ.get("LOCAL_RANK", "0")) == 0)
 
@@ -283,8 +291,15 @@ def train(
 
     # ── Load model ──
     model = MaskedPredictionModel(
-        spec.hf_model_type, cfg.base_model, num_clusters=num_clusters, layerdrop=cfg.layerdrop
+        spec.hf_model_type,
+        cfg.base_model,
+        num_clusters=num_clusters,
+        regularization=regularization(cfg, "masked_prediction"),
     )
+    # What the model really has, checked against the params file; logged below.
+    loaded_regularization = check_loaded(model.config, regularization(cfg, "masked_prediction"))
+    if is_main:
+        print(f"Regularisation: {loaded_regularization}")
     if resume:
         model.load_checkpoint(resume[1])
         if is_main:
@@ -407,13 +422,15 @@ def train(
                 "num_clusters": num_clusters,
                 "freeze_feature_encoder": cfg.freeze_feature_encoder,
                 "cnn_params_trainable": feature_encoder_status(raw_model, spec)[1],
-                "layerdrop": cfg.layerdrop,
+                **loaded_regularization,
                 "utterance_mix_prob": cfg.utterance_mix_prob,
                 "normalize": normalize,
                 **nondefault_method_params(cfg),
                 **language_batching_params(lb),
             }
             mlflow_logger = start_training_run(params, config_path, resume_step, run_params)
+            if mlflow_logger is not None:
+                mlflow_logger.set_tags(data_tags)
         except Exception as e:  # noqa: BLE001 -- experiment tracking must never kill a training run
             print(f"WARNING: MLflow setup failed: {e}")
             mlflow_logger = None

@@ -1,13 +1,25 @@
 """Shard WAV files into Lhotse Shar tarballs for efficient training IO."""
 
 import argparse
+import gzip
 import json
 import math
 import random
+import shutil
 import sys
 import tempfile
 from pathlib import Path
 
+from pipeline.common.provenance import (
+    code_version,
+    manifest_record,
+    read_provenance,
+    sha256_file,
+    sha256_text,
+    sidecar,
+    utc_now,
+    write_provenance,
+)
 from pipeline.common.schema import DataParams, add_data_args, variants_arg
 
 try:
@@ -144,10 +156,27 @@ def concatenate_short_cuts(cuts: "CutSet", min_sec: float, target_sec: float) ->
     return CutSet.from_cuts(long_enough)
 
 
-def shard_cuts(cuts: "CutSet", output_dir: str, shard_size: int, audio_format: str):
-    """Write CutSet to Shar tarballs."""
+def shard_cuts(
+    cuts: "CutSet",
+    output_dir: str,
+    shard_size: int,
+    audio_format: str,
+    languages: list[str] | None = None,
+    record: dict | None = None,
+):
+    """Write CutSet to Shar tarballs in output_dir, replacing whatever was there.
+
+    The shards are written to a sibling `<output_dir>.tmp` and swapped in only once they
+    are complete (and, given `languages`, checked). Writing straight into an existing
+    folder would leave an older, larger set's extra shards in place, and training reads
+    every shard in the folder. Given `record` (what the shards were made from), a
+    `<output_dir>.provenance.json` describing them is written next to the folder.
+    """
     output_path = Path(output_dir)
-    output_path.mkdir(parents=True, exist_ok=True)
+    staging = output_path.with_name(output_path.name + ".tmp")
+    if staging.exists():
+        shutil.rmtree(staging)  # left by an interrupted run
+    staging.mkdir(parents=True)
 
     # Merged cuts are MixedCuts, which SharWriter can't write (they have no single
     # `recording`). Render each to a temp audio file, giving a plain single-recording
@@ -155,7 +184,7 @@ def shard_cuts(cuts: "CutSet", output_dir: str, shard_size: int, audio_format: s
     with (
         tempfile.TemporaryDirectory(prefix="shar-concat-") as scratch,
         SharWriter(
-            output_dir=str(output_path),
+            output_dir=str(staging),
             shard_size=shard_size,
             fields={"recording": audio_format},
         ) as writer,
@@ -167,10 +196,80 @@ def shard_cuts(cuts: "CutSet", output_dir: str, shard_size: int, audio_format: s
                 )
             writer.write(cut)
 
-    # Count shards
+    if languages is not None:
+        check_shard_languages(str(staging), languages)
+    summary = shard_summary(staging) if record is not None else None
+    sidecar(output_path).unlink(missing_ok=True)  # it describes the shards being replaced
+    replace_dir(staging, output_path)
+    if record is not None:
+        write_provenance(output_path, {**record, "shards": summary, "made_at": utc_now()})
+
     n_shards = len(list(output_path.glob("*.tar")))
     total_dur = sum(c.duration for c in cuts)
     print(f"Wrote {n_shards} shards, {len(cuts)} cuts, {total_dur / 3600:.1f}h total")
+
+
+def shard_summary(shar_dir: str | Path) -> dict:
+    """What a set of shards holds, for its provenance record.
+
+    `cuts_sha256` hashes the sorted (cut id, duration, language) lines, so it identifies
+    the content and is the same wherever the same selection is sharded with the same
+    settings; the per-file sha256 values (gzip headers carry a timestamp) only check
+    that this copy is intact.
+    """
+    shar_dir = Path(shar_dir)
+    lines, seconds = [], {}
+    for cuts_file in sorted(shar_dir.glob("cuts.*.jsonl.gz")):
+        with gzip.open(cuts_file, "rt", encoding="utf-8") as f:
+            for line in f:
+                cut = json.loads(line)
+                lang = str((cut.get("custom") or {}).get("language", "unknown")).lower()
+                lines.append(f"{cut['id']}\t{cut['duration']:.4f}\t{lang}")
+                seconds[lang] = seconds.get(lang, 0.0) + cut["duration"]
+    files = {}
+    for path in sorted(shar_dir.iterdir()):
+        files[path.name] = {"bytes": path.stat().st_size}
+        if path.name.startswith("cuts."):
+            files[path.name]["sha256"] = sha256_file(path)
+    return {
+        "cuts": len(lines),
+        "hours": round(sum(seconds.values()) / 3600, 4),
+        "hours_by_language": {k: round(v / 3600, 4) for k, v in sorted(seconds.items())},
+        "cuts_sha256": sha256_text("\n".join(sorted(lines)) + "\n"),
+        "files": files,
+    }
+
+
+def shards_up_to_date(shar_dir: str | Path, manifest: Path, settings: dict) -> bool:
+    """True if shar_dir holds intact shards made from this manifest with these settings, so
+    sharding again would only reproduce them (it takes hours for a 200 h selection)."""
+    from pipeline.common.data_check import check_shards
+
+    prov = read_provenance(shar_dir)
+    if prov is None or not Path(shar_dir).is_dir():
+        return False
+    if any(prov.get(key) != value for key, value in settings.items()):
+        return False
+    try:
+        check_shards(shar_dir, manifest)  # made from this manifest, files unchanged
+    except SystemExit:
+        return False
+    return True
+
+
+def replace_dir(new: Path, target: Path) -> None:
+    """Put the finished folder `new` at `target`, removing any previous `target`.
+
+    The old folder is first renamed aside, so at no point does `target` hold a mix of
+    old and new files."""
+    old = target.with_name(target.name + ".old")
+    if old.exists():
+        shutil.rmtree(old)
+    if target.exists():
+        target.rename(old)
+    new.rename(target)
+    if old.exists():
+        shutil.rmtree(old)
 
 
 def check_manifest_languages(manifest: Path, languages: list[str]) -> int:
@@ -191,8 +290,6 @@ def check_manifest_languages(manifest: Path, languages: list[str]) -> int:
 
 def check_shard_languages(shar_dir: str, languages: list[str]) -> int:
     """Raise if any cut in the shards (or none at all) is in another language."""
-    import gzip
-
     n, foreign = 0, {}
     for cuts_file in sorted(Path(shar_dir).glob("cuts.*.jsonl.gz")):
         with gzip.open(cuts_file, "rt", encoding="utf-8") as f:
@@ -217,12 +314,20 @@ def main():
 
     parser = argparse.ArgumentParser()
     add_data_args(parser)
+    parser.add_argument("--force", action="store_true", help="rebuild shards that are up to date")
     args = parser.parse_args()
 
     params = DataParams.from_yaml(args.config, variants_arg(args.variant), args.tag)
     cfg = params.shard
     languages = params.select.languages
     manifest = Path(params.select.manifest_dir) / "train.jsonl"
+    settings = {
+        "select_seed": params.select.seed,
+        "shard_params": cfg.model_dump(exclude={"output_dir"}),
+    }
+    if not args.force and shards_up_to_date(cfg.output_dir, manifest, settings):
+        print(f"{cfg.output_dir} is up to date with {manifest}; nothing to do (FORCE=1 rebuilds)")
+        return
     print(f"Sharding {params.data_id}: {manifest} -> {cfg.output_dir}")
     check_manifest_languages(manifest, languages)
 
@@ -245,7 +350,13 @@ def main():
         )
     print(f"Longest cut: {longest:.1f}s")
 
-    shard_cuts(cuts, cfg.output_dir, cfg.shard_size, cfg.format)
+    record = {
+        "data_id": params.data_id,
+        "manifest": manifest_record(manifest),
+        **settings,
+        "code": code_version(),
+    }
+    shard_cuts(cuts, cfg.output_dir, cfg.shard_size, cfg.format, languages, record)
     n = check_shard_languages(cfg.output_dir, languages)
     print(f"Verified: all {n} cuts in {cfg.output_dir} are {'/'.join(languages)}")
 

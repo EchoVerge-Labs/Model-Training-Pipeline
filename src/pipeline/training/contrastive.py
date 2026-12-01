@@ -70,8 +70,10 @@ from pipeline.common.checkpoints import (
     prune_checkpoints,
     save_checkpoint,
 )
+from pipeline.common.data_check import check_training_data
 from pipeline.common.datamodule import create_dataloader, create_language_dataloaders
 from pipeline.common.device import get_device
+from pipeline.common.provenance import require_committed_code
 from pipeline.common.schema import Params, add_run_args, load_params, variants_arg
 from pipeline.common.tracking import (
     CONFIG_FILE,
@@ -96,6 +98,7 @@ from pipeline.training.language_batching import (
     language_curves_header,
     log_languages,
 )
+from pipeline.training.regularization import check_loaded, regularization
 
 # ─── Tri-stage LR schedule ──────────────────────────────────────────────
 #
@@ -313,6 +316,11 @@ def train(
     device = get_device(local_rank, device)
     torch.cuda.set_per_process_memory_fraction(cfg.max_gpu_memory_fraction, device)
 
+    # Checked before the run folder is claimed, so a refused start leaves nothing behind.
+    # The shards must be the data the config names: checked on every rank, since each node
+    # reads its own copy. (A test that injects a dataloader reads nothing from disk.)
+    data_tags = check_training_data(params) if dataloader is None else {}
+    require_committed_code()  # no run on code no commit could reproduce (ALLOW_DIRTY=1)
     # models/<run>/run.json: this folder is this config's, or the run stops here.
     claim_run_folder(params, write=local_rank == 0)
 
@@ -361,7 +369,12 @@ def train(
             )
 
     # ── Load model ──
-    model = Wav2Vec2ForPreTraining.from_pretrained(model_source)
+    # LayerDrop and dropouts come from the params file, not the checkpoint's config.json
+    # (pipeline.training.regularization), and are checked on the loaded model.
+    model = Wav2Vec2ForPreTraining.from_pretrained(
+        model_source, **regularization(cfg, "contrastive")
+    )
+    loaded_regularization = check_loaded(model.config, regularization(cfg, "contrastive"))
     # The model computes its own loss from config.diversity_loss_weight, and negatives are
     # sampled with config.num_negatives, so the params file only counts if it is applied here.
     model.config.diversity_loss_weight = cfg.diversity_loss_weight
@@ -372,6 +385,7 @@ def train(
             f"Diversity loss weight: {model.config.diversity_loss_weight}, "
             f"negatives per position: {model.config.num_negatives}"
         )
+        print(f"Regularisation: {loaded_regularization}")
 
     # CRITICAL: verify quantizer weights are present
     state_keys = set(model.state_dict().keys())
@@ -508,12 +522,14 @@ def train(
                     "gumbel_temperature_decay": cfg.gumbel_temperature_decay,
                     "freeze_feature_encoder": cfg.freeze_feature_encoder,
                     "cnn_params_trainable": feature_encoder_status(raw_model, spec)[1],
-                    "layerdrop": cfg.layerdrop,
+                    **loaded_regularization,
                     "normalize": normalize,
                     **nondefault_method_params(cfg),
                     **language_batching_params(lb),
                 }
                 mlflow_logger = start_training_run(params, config_path, resume_step, run_params)
+                if mlflow_logger is not None:
+                    mlflow_logger.set_tags(data_tags)
             except Exception as e:  # noqa: BLE001 -- experiment tracking must never kill a training run
                 print(f"WARNING: MLflow setup failed: {e}")
                 mlflow_logger = None

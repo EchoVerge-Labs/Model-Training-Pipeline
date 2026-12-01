@@ -29,10 +29,11 @@ TINY_CONFIG = HubertConfig(
 DEVICE = torch.device("cuda")
 
 
-def _make_shars(tmp_path, seconds_per_clip):
-    """One cut per clip of synthetic audio, sharded like pipeline.data.shard does."""
+def _make_shars(tmp_path, seconds_per_clip, record=None):
+    """One cut per clip of synthetic audio, sharded like pipeline.data.shard does
+    (with a provenance.json when given a `record`)."""
     raw = tmp_path / "raw"
-    raw.mkdir()
+    raw.mkdir(parents=True)
     cuts = []
     for i, seconds in enumerate(seconds_per_clip):
         path = raw / f"c{i}.wav"
@@ -40,7 +41,9 @@ def _make_shars(tmp_path, seconds_per_clip):
         rec = Recording.from_file(path, recording_id=f"c{i}")
         cuts.append(MonoCut(id=f"c{i}", start=0, duration=rec.duration, channel=0, recording=rec))
     out = tmp_path / "shars"
-    shard_cuts(CutSet.from_cuts(cuts), str(out), shard_size=4, audio_format="flac")
+    if record is not None:
+        record = {**record, "manifest": {"sha256": "0" * 64}}
+    shard_cuts(CutSet.from_cuts(cuts), str(out), shard_size=4, audio_format="flac", record=record)
     return str(out)
 
 
@@ -110,6 +113,55 @@ def test_fit_and_assign_labels_round_trip(tmp_path):
         n_samples = len(cut.load_audio()[0])
         assert len(labels) == int(model._get_feat_extract_output_lengths(n_samples))
         assert all(0 <= label < 4 for label in labels)
+
+
+def test_kmeans_and_labels_record_the_shards_they_were_made_from(tmp_path):
+    import gzip
+    import json
+
+    from pipeline.common.provenance import (
+        read_kmeans_provenance,
+        read_provenance,
+        shard_identity,
+        sidecar,
+    )
+    from pipeline.labels.assign_cluster_labels import write_labels_provenance
+    from pipeline.labels.fit_kmeans import write_kmeans_provenance
+
+    with pytest.raises(SystemExit, match="Re-run `make shard`"):
+        shard_identity(_make_shars(tmp_path / "old", [2.0, 2.1]))  # no provenance.json
+
+    shars = _make_shars(tmp_path, [2.0 + 0.1 * i for i in range(6)], record={"data_id": "x-1h"})
+    shards = shard_identity(shars)
+    assert shards["cuts_sha256"] == read_provenance(shars)["shards"]["cuts_sha256"]
+    model = _feature_model()
+
+    def extract(waveform):
+        return layer_features(model, waveform, True, DEVICE)
+
+    features, _, _ = collect_frames(
+        load_shar_cuts(shars, shuffle=True, seed=1), extract, 1.0, 10_000, 1
+    )
+    km_path = tmp_path / "km.joblib"
+    joblib.dump(fit_kmeans(features, num_clusters=4, seed=0), km_path)
+    write_kmeans_provenance(km_path, shards, {"layer": 2, "num_clusters": 4})
+    kmeans = read_kmeans_provenance(km_path)
+
+    labels_path = tmp_path / "labels.jsonl.gz"
+    km = joblib.load(km_path)
+    with gzip.open(labels_path, "wt") as f:
+        for cut in load_shar_cuts(shars):
+            f.write(json.dumps({"id": cut.id, "labels": assign_cut(cut, km, extract)}) + "\n")
+    record = write_labels_provenance(labels_path, {"cuts": 6}, shards, kmeans, {"layer": 2})
+
+    assert record["shards"]["cuts_sha256"] == shards["cuts_sha256"]
+    assert record["kmeans"]["sha256"] == kmeans["kmeans"]["sha256"]
+    assert record["kmeans"]["fitted_on"]["cuts_sha256"] == shards["cuts_sha256"]
+    assert json.loads(sidecar(labels_path).read_text()) == record
+
+    km_path.write_bytes(km_path.read_bytes() + b"x")  # replaced without refitting
+    with pytest.raises(SystemExit, match="sha256 differs"):
+        read_kmeans_provenance(km_path)
 
 
 def test_collect_frames_stops_at_the_hour_budget_and_caps_the_frames(tmp_path):

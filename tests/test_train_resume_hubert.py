@@ -8,6 +8,7 @@ from pipeline.common.callbacks import MaskedAccuracyStallDetector
 from pipeline.common.checkpoints import STATE_FILE, latest_checkpoint, list_checkpoints
 from pipeline.training.masked_model import MaskedPredictionModel
 from pipeline.training.masked_prediction import prediction_perplexity, save_checkpoint
+from pipeline.training.regularization import check_loaded
 
 DEVICE = torch.device("cuda")
 CONFIG = {
@@ -78,13 +79,32 @@ def test_incomplete_and_tmp_checkpoints_are_never_resumed(tmp_path):
     assert latest_checkpoint(tmp_path / "missing") is None
 
 
-def test_layerdrop_is_overridden_to_zero(tmp_path):
-    """The hubert-large checkpoint ships layerdrop=0.1, which leaves parameters
-    unused in a step and breaks DDP(find_unused_parameters=False)."""
-    HubertModel(HubertConfig(layerdrop=0.1, **CONFIG)).save_pretrained(tmp_path)
+def test_regularization_overrides_the_checkpoint_config(tmp_path):
+    """LayerDrop and the dropouts come from the params file, not the checkpoint's config.json."""
+    HubertModel(HubertConfig(layerdrop=0.1, activation_dropout=0.1, **CONFIG)).save_pretrained(
+        tmp_path
+    )
     assert HubertModel.from_pretrained(tmp_path).config.layerdrop == 0.1
-    model = MaskedPredictionModel("hubert", str(tmp_path), num_clusters=4, layerdrop=0.0)
-    assert model.config.layerdrop == 0.0
+    wanted = {
+        "layerdrop": 0.0,
+        "hidden_dropout": 0.05,
+        "attention_dropout": 0.05,
+        "activation_dropout": 0.0,
+        "feat_proj_dropout": 0.05,
+    }
+    model = MaskedPredictionModel("hubert", str(tmp_path), num_clusters=4, regularization=wanted)
+    assert check_loaded(model.config, wanted) == wanted
+    layer = model.backbone.encoder.layers[0]
+    assert layer.feed_forward.intermediate_dropout.p == 0.0
+    assert layer.feed_forward.output_dropout.p == 0.05
+    assert model.backbone.feature_projection.dropout.p == 0.05
+
+
+def test_a_value_the_model_did_not_take_is_refused(tmp_path):
+    HubertModel(HubertConfig(**CONFIG)).save_pretrained(tmp_path)
+    model = MaskedPredictionModel("hubert", str(tmp_path), num_clusters=4)
+    with pytest.raises(RuntimeError, match="differs from the params file"):
+        check_loaded(model.config, {"layerdrop": 0.5})
 
 
 def test_a_model_that_cannot_apply_masks_is_rejected():

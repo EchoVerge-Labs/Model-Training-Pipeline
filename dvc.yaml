@@ -41,13 +41,18 @@ stages:
     params:
       - params-data.yaml:
           - select
+    # persist: DVC would otherwise delete these before re-running select, and select.py
+    # needs to see the existing selection to refuse replacing it with a different one.
     outs:
       - data/manifests/si-ta-200h/train.jsonl:
           cache: false
+          persist: true
       - data/manifests/si-ta-200h/dev.jsonl:
           cache: false
+          persist: true
       - data/manifests/si-ta-200h/selection.json:
           cache: false
+          persist: true
       - reports/data/si-ta-200h/selection_report.md:
           cache: false
       - reports/data/si-ta-200h/unresolved_clips.csv:
@@ -138,33 +143,33 @@ stages:
           - cluster.num_clusters
     outs:
       # the run's folder: checkpoints, final model, selected/ (make ckpt), run.json
-      - models/mhubert147-copt-si-ta-200h/:
+      - models/mhubert147-copt-si-ta-200h-v2/:
           persist: true
     metrics:
-      - reports/mhubert147-copt-si-ta-200h/pretrain_metrics.json:
+      - reports/mhubert147-copt-si-ta-200h-v2/pretrain_metrics.json:
           cache: false
     plots:
-      - reports/mhubert147-copt-si-ta-200h/pretrain_curves.csv:
+      - reports/mhubert147-copt-si-ta-200h-v2/pretrain_curves.csv:
           cache: false
 
   select_checkpoint:
     cmd: python -m pipeline.eval.select_checkpoint --config params-mhubert147.yaml
     deps:
       - src/pipeline/eval/select_checkpoint.py
-      - models/mhubert147-copt-si-ta-200h/
+      - models/mhubert147-copt-si-ta-200h-v2/
     params:
       - params-mhubert147.yaml:
           - checkpoint_selection
-    # writes models/mhubert147-copt-si-ta-200h/selected/, inside the pretrain stage's output (DVC allows no
+    # writes models/mhubert147-copt-si-ta-200h-v2/selected/, inside the pretrain stage's output (DVC allows no
     # nested outputs), so its declared output is the selection report
     metrics:
-      - reports/mhubert147-copt-si-ta-200h/checkpoint_selection.json:
+      - reports/mhubert147-copt-si-ta-200h-v2/checkpoint_selection.json:
           cache: false
 
   benchmark:
     cmd: python -m pipeline.eval.benchmark --config params-mhubert147.yaml
     deps:
-      - reports/mhubert147-copt-si-ta-200h/checkpoint_selection.json
+      - reports/mhubert147-copt-si-ta-200h-v2/checkpoint_selection.json
       - src/pipeline/eval/benchmark.py
     params:
       - params-mhubert147.yaml:
@@ -173,16 +178,16 @@ stages:
           - benchmark.slsb_data_dir
           - benchmark.slsb_version
     metrics:
-      - reports/mhubert147-copt-si-ta-200h/bench/metrics.json:
+      - reports/mhubert147-copt-si-ta-200h-v2/bench/metrics.json:
           cache: false
 
   report:
     cmd: python -m pipeline.eval.report --config params-mhubert147.yaml
     deps:
       - src/pipeline/eval/report.py
-      - reports/mhubert147-copt-si-ta-200h/bench/metrics.json
+      - reports/mhubert147-copt-si-ta-200h-v2/bench/metrics.json
     outs:
-      - reports/mhubert147-copt-si-ta-200h/results.md:
+      - reports/mhubert147-copt-si-ta-200h-v2/results.md:
           cache: false
-      - reports/mhubert147-copt-si-ta-200h/results_table.csv:
+      - reports/mhubert147-copt-si-ta-200h-v2/results_table.csv:
           cache: false

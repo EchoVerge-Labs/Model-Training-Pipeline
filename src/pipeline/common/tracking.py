@@ -2,13 +2,17 @@
 
 Every run is ONE MLflow run in the `ssl-pretraining` experiment of the Model-Training-Pipeline
 repository (`mlflow.tracking_uri` / `mlflow.experiment_name` in the params file), named with
-the run's one name (Params.run, e.g. wavlm-large-copt-si-ta-200h; see pipeline.common.naming),
+the run's one name (Params.run, e.g. wavlm-large-copt-si-ta-200h-v2; see pipeline.common.naming),
 which is also its SLSB leaderboard row:
 
   tags       kind=adapted, family, base_model, slsb.model=<run name>, the name's slots (model,
-             method, languages, hours, cnn, passes, batching, data, tag), and a note
-  params     output_dir, params_commit, the training settings; at the end `trained`
-             (start to end), and from `make ckpt` `selected_checkpoint`
+             method, languages, hours, cnn, updates, passes_planned, batching, data, tag), the
+             data.* identity of the data trained on (pipeline.common.data_check), the code each
+             segment trained with (code.commit / code.commit.from_update_<N> /
+             code.dirty.from_update_<N>, with the diff under code/ when dirty), and a note
+  params     output_dir, params_commit (the full commit the run started from), the training
+             settings; at the end `trained` (start to end), and from `make ckpt`
+             `selected_checkpoint`
   metrics    the training curves (train/*); from `make ckpt` checkpoint_selection/<checkpoint>
   artifacts  params.yaml (the merged config), pretrain_curves.csv, pretrain_metrics.json,
              pretrain_language_curves.csv (homog), kmeans_stats.json (HuBERT family),
@@ -25,7 +29,7 @@ leaderboard instead (pipeline.eval.benchmark).
 """
 
 import json
-import subprocess
+import os
 import warnings
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,7 +38,8 @@ import yaml
 
 from pipeline.common.callbacks import MLflowLogger
 from pipeline.common.checkpoints import checkpoint_step
-from pipeline.common.naming import changed_keys, fingerprint
+from pipeline.common.naming import VERSION, changed_keys, fingerprint
+from pipeline.common.provenance import code_diff, code_version
 from pipeline.common.schema import Params
 from pipeline.models.registry import get_model_spec
 
@@ -49,7 +54,8 @@ def run_record(params: Params) -> dict:
         "name": params.run,
         "parts": params.name_parts,
         "data_id": params.data_id,
-        "fingerprint": fingerprint(config),
+        "version": VERSION,
+        "fingerprint": fingerprint({"pipeline_version": VERSION, **config}),
         "config": config,
     }
 
@@ -66,6 +72,13 @@ def claim_run_folder(params: Params, write: bool = True) -> None:
     record = run_record(params)
     if path.exists():
         found = json.loads(path.read_text())
+        if found.get("version") != VERSION:
+            raise SystemExit(
+                f"{folder} was made by pipeline version {found.get('version', '1 or earlier')}, "
+                f"and this is version {VERSION}: its checkpoints come from other training code, "
+                f"so this run cannot resume or overwrite them. A run of this version needs its "
+                f"own folder (its name carries -v{VERSION})."
+            )
         if found.get("fingerprint") != record["fingerprint"]:
             diff = changed_keys(found.get("config", {}), record["config"])
             raise SystemExit(
@@ -94,15 +107,6 @@ def write_run_config(params: Params, raw: dict) -> Path:
     return path
 
 
-def git_commit() -> str:
-    try:
-        return subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"], text=True, stderr=subprocess.DEVNULL
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
-
-
 def mlflow_config(config_path: str, params: Params | None = None) -> dict:
     """The run's `mlflow:` settings: from its merged config (reports/<run>/config.yaml, which
     `make train` writes first, so a VARIANT overlay's settings count), else the params file."""
@@ -127,7 +131,8 @@ def run_tags(params: Params) -> dict:
         **parts,
         "mlflow.note.content": (
             f"{spec.slsb_name}: {parts['method']} on {parts['hours']} h of {parts['languages']} "
-            f"({params.data_id}), {parts['passes']} passes, CNN {parts['cnn']}, "
+            f"({params.data_id}), {parts['updates']} updates (about {parts['passes_planned']} "
+            f"passes planned), CNN {parts['cnn']}, "
             f"{parts['batching']} batches"
             + (f", tag {params.tag}" if params.tag else "")
             + f". Checkpoints: {params.pretrain.output_dir}."
@@ -161,6 +166,81 @@ def language_batching_params(lb) -> dict:
     }
 
 
+ALLOW_EXISTING_NAME = "ALLOW_EXISTING_NAME"
+
+
+def _client(tracking_uri: str):
+    from mlflow.tracking import MlflowClient
+
+    os.environ.setdefault("MLFLOW_TRACKING_USERNAME", os.environ.get("DAGSHUB_USER", ""))
+    os.environ.setdefault("MLFLOW_TRACKING_PASSWORD", os.environ.get("DAGSHUB_TOKEN", ""))
+    return MlflowClient(tracking_uri=tracking_uri)
+
+
+def training_runs_named(name: str, tracking_uri: str, experiment_name: str) -> list[str]:
+    """Ids of the (not deleted) runs called `name` in the training experiment."""
+    client = _client(tracking_uri)
+    experiment = client.get_experiment_by_name(experiment_name)
+    if experiment is None:
+        return []
+    runs = client.search_runs(
+        [experiment.experiment_id], filter_string=f"attributes.run_name = '{name}'"
+    )
+    return [run.info.run_id for run in runs]
+
+
+def leaderboard_rows_named(
+    name: str, leaderboard_uri: str, protocol: str | None = None
+) -> list[tuple[str, str]]:
+    """(experiment, row id) of the (not deleted) leaderboard rows called `name`, in the
+    slsb-<protocol> experiment, or in every slsb-* experiment when no protocol is given."""
+    client = _client(leaderboard_uri)
+    if protocol is not None:
+        experiments = [client.get_experiment_by_name(f"slsb-{protocol}")]
+    else:
+        experiments = client.search_experiments(filter_string="name LIKE 'slsb-%'")
+    rows = []
+    for experiment in filter(None, experiments):
+        for run in client.search_runs(
+            [experiment.experiment_id], filter_string=f"tags.`slsb.model` = '{name}'"
+        ):
+            rows.append((experiment.name, run.info.run_id))
+    return rows
+
+
+def refuse_reused_name(params: Params, cfg: dict, own_run_id: str | None = None) -> None:
+    """Before a NEW training run is created: stop if its name already belongs to another
+    training run or a leaderboard row. DagsHub accepts duplicate names, so two runs could
+    otherwise share one, and the leaderboard matches rows by name. A run being restarted
+    from scratch may reuse its own earlier run (`own_run_id`). ALLOW_EXISTING_NAME=1 reuses
+    a name on purpose; if DagsHub cannot be reached the check only warns, like tracking."""
+    if os.environ.get(ALLOW_EXISTING_NAME) == "1":
+        print(f"WARNING: {ALLOW_EXISTING_NAME}=1, not checking whether {params.run} is in use")
+        return
+    try:
+        found = [
+            f"training run {run_id}"
+            for run_id in training_runs_named(
+                params.run, cfg["tracking_uri"], cfg.get("experiment_name", "ssl-pretraining")
+            )
+            if run_id != own_run_id
+        ]
+        if cfg.get("leaderboard_uri"):
+            found += [
+                f"leaderboard row {row_id} in {experiment}"
+                for experiment, row_id in leaderboard_rows_named(params.run, cfg["leaderboard_uri"])
+            ]
+    except Exception as e:  # noqa: BLE001 -- an outage must not stop training (see above)
+        warnings.warn(f"could not check whether the name {params.run} is already in use: {e}")
+        return
+    if found:
+        raise SystemExit(
+            f"{params.run} is already used by {', '.join(found)}. A new run needs a name of its "
+            f"own: give it a tag (TAG=...). To reuse the name on purpose, set "
+            f"{ALLOW_EXISTING_NAME}=1."
+        )
+
+
 def start_training_run(
     params: Params, config_path: str, resume_step: int, run_params: dict
 ) -> MLflowLogger | None:
@@ -173,6 +253,8 @@ def start_training_run(
     run_id = previous if resume_step > 0 else None
     if resume_step > 0 and not previous:
         print(f"WARNING: no {id_file}; logging this resumed run as a new MLflow run")
+    if run_id is None:
+        refuse_reused_name(params, cfg, own_run_id=previous)
 
     def open_run(rid):
         return MLflowLogger(
@@ -192,14 +274,33 @@ def start_training_run(
     id_file.parent.mkdir(parents=True, exist_ok=True)
     id_file.write_text(logger.run_id + "\n")
     logger.set_tags(run_tags(params))
+    version = code_version()
     logger.log_params(
         {
             "output_dir": params.pretrain.output_dir,
-            "params_commit": git_commit(),
+            "params_commit": version["commit"],  # the commit the run started from
             **run_params,
         }
     )
+    record_code_version(logger, params, version, resume_step)
     return logger
+
+
+def record_code_version(logger: MLflowLogger, params: Params, version: dict, step: int) -> None:
+    """Tag the code each segment of the run trained with (the start, then every resume), so
+    a resume on newer or uncommitted code is visible; a dirty tree's diff is uploaded."""
+    logger.set_tags(
+        {
+            "code.commit": version["commit"],
+            f"code.commit.from_update_{step}": version["commit"],
+            f"code.dirty.from_update_{step}": str(version["dirty"]).lower(),
+        }
+    )
+    if version["dirty"]:
+        diff = params.reports_dir / f"code-from-update-{step}.diff"
+        diff.parent.mkdir(parents=True, exist_ok=True)
+        diff.write_text(code_diff())
+        logger.log_artifact(str(diff), "code")
 
 
 def _supersede(run_id: str) -> None:

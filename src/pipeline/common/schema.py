@@ -14,7 +14,9 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from pipeline.common.naming import (
     METHOD_TOKENS,
+    VERSION,
     changed_keys,
+    check_run_name,
     check_tag,
     data_id,
     hours_str,
@@ -146,10 +148,15 @@ class PretrainConfig(BaseModel):
     # CNN feature encoder. false = full CoPT (the CNN trains too, as in fairseq pre-training);
     # true = transformer-only. Works for every model; a trainable CNN needs much more memory.
     freeze_feature_encoder: bool = True
-    # Stock value of the HuBERT-family base models. Layerdrop leaves parameters
-    # unused in a step, so those trainers turn on DDP's find_unused_parameters when
-    # it's > 0. The contrastive trainers don't read it.
-    layerdrop: float = Field(default=0.1, ge=0, le=1)
+    # Regularisation, passed to from_pretrained in both trainers so nothing is inherited
+    # unseen from the base checkpoint's config.json (pipeline.training.regularization).
+    # No defaults: every params file states each value. LayerDrop leaves parameters unused
+    # in a step, so the trainers turn on DDP's find_unused_parameters when it is > 0.
+    layerdrop: float = Field(ge=0, le=1)
+    hidden_dropout: float = Field(ge=0, le=1)
+    attention_dropout: float = Field(ge=0, le=1)
+    activation_dropout: float = Field(ge=0, le=1)
+    feat_proj_dropout: float = Field(ge=0, le=1)
 
     max_updates: int = Field(gt=0)
     warmup_updates: int = Field(ge=0)
@@ -186,6 +193,8 @@ class PretrainConfig(BaseModel):
 
     # ── contrastive only (required for that family) ──
     diversity_loss_weight: float | None = Field(default=None, ge=0)
+    # dropout on the CNN features fed to the quantizer (fairseq dropout_features)
+    feat_quantizer_dropout: float | None = Field(default=None, ge=0, le=1)
     # distractors per masked position; default = the base model's own (100 for XLS-R)
     num_negatives: int | None = Field(default=None, gt=0)
     max_gumbel_temperature: float | None = Field(default=None, gt=0)
@@ -258,6 +267,7 @@ _CONTRASTIVE_FIELDS = (
     "max_gumbel_temperature",
     "min_gumbel_temperature",
     "gumbel_temperature_decay",
+    "feat_quantizer_dropout",
 )
 
 
@@ -441,6 +451,7 @@ class Params(BaseModel):
     @model_validator(mode="after")
     def derive_names_and_paths(self):
         check_tag(self.tag)
+        check_run_name(self.run_name, MODEL_REGISTRY[self.model_key].slsb_name)
         self.pretrain.language_batching = self.pretrain.language_batching.resolve(
             self.select.languages
         )
@@ -487,7 +498,7 @@ class Params(BaseModel):
             self.select.languages,
             self.hours,
             cnn_trains=not self.pretrain.freeze_feature_encoder,
-            n_passes=self.passes,
+            max_updates=self.pretrain.max_updates,
             homogeneous=self.pretrain.language_batching.enabled,
             tag=self.tag,
         )
@@ -501,8 +512,10 @@ class Params(BaseModel):
             "languages": languages_token(self.select.languages),
             "hours": hours_str(self.hours),
             "cnn": "trained" if not self.pretrain.freeze_feature_encoder else "frozen",
-            "passes": f"{round(self.passes, 1):g}",
+            "updates": str(self.pretrain.max_updates),
+            "passes_planned": f"{round(self.passes, 1):g}",
             "batching": "homogeneous" if self.pretrain.language_batching.enabled else "mixed",
+            "version": str(VERSION),
             "data": self.data_id,
             **({"tag": self.tag} if self.tag else {}),
         }

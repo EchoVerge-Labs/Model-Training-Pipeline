@@ -16,6 +16,7 @@ from pipeline.training.contrastive import (
     compute_mask_and_negatives,
     get_gumbel_temperature,
 )
+from pipeline.training.regularization import CONTRASTIVE_ONLY, SHARED
 from tests.test_resume import DEVICE, _batches, _make_base, _params, _run
 
 ACCUM = 4
@@ -73,12 +74,14 @@ def test_one_update_over_several_micro_batches_uses_every_micro_batch(tmp_path):
         target_batch_seconds=2.0 * ACCUM,
         per_device_max_seconds=2.0,
         precision="fp32",
+        # Deterministic: no dropout / layerdrop, so the only randomness is the mask sampling
+        # and Gumbel noise, which both runs draw in the same order from the same seed. The
+        # trainer takes these from the params file; the reference model from the base below.
+        **dict.fromkeys(SHARED + CONTRASTIVE_ONLY, 0.0),
     )
     cfg = params.pretrain
     batches = _batches(ACCUM)
 
-    # Deterministic tiny model: no dropout / layerdrop, so the only randomness is the mask
-    # sampling and Gumbel noise, which both runs draw in the same order from the same seed.
     model = Wav2Vec2ForPreTraining.from_pretrained(base)
     model.config.hidden_dropout = 0.0
     model.config.activation_dropout = 0.0

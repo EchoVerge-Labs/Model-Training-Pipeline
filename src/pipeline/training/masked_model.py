@@ -35,10 +35,20 @@ def _backbone_class(model_type: str) -> type:
 
 
 class MaskedPredictionModel(nn.Module):
-    def __init__(self, model_type: str, base_model: str, num_clusters: int, layerdrop: float = 0.0):
+    def __init__(
+        self,
+        model_type: str,
+        base_model: str,
+        num_clusters: int,
+        regularization: dict[str, float] | None = None,
+    ):
+        """regularization: config overrides for from_pretrained (LayerDrop and dropouts, see
+        pipeline.training.regularization); None keeps the checkpoint's own values."""
         super().__init__()
         self.model_type = model_type
-        self.backbone = _backbone_class(model_type).from_pretrained(base_model, layerdrop=layerdrop)
+        self.backbone = _backbone_class(model_type).from_pretrained(
+            base_model, **(regularization or {})
+        )
         self._check_maskable()
         # A plain linear classifier over the k-means cluster ids. The HuBERT/WavLM papers
         # use a cosine-similarity head with learnable codeword embeddings scaled by tau=0.1,
