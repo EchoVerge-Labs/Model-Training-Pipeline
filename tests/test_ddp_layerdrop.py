@@ -60,7 +60,7 @@ def test_skips_layers_follows_the_models_layerdrop(tmp_path):
 
 def test_train_runs_under_ddp_when_layerdrop_skips_layers(tmp_path, one_rank_group):
     base = _base_with_layerdrop(tmp_path, 0.99)  # nearly every layer skipped every step
-    params = _params(tmp_path, base, max_updates=3)
+    params = _params(tmp_path, base, max_updates=3, layerdrop=0.99)
     assert _run(params, tmp_path) == 3
 
 
@@ -70,6 +70,6 @@ def test_without_unused_parameter_detection_the_same_run_crashes(
     """Negative control: this is what the old hardcoded find_unused_parameters=False did."""
     monkeypatch.setattr(train_contrastive, "skips_layers", lambda model: False)
     base = _base_with_layerdrop(tmp_path, 0.99)
-    params = _params(tmp_path, base, max_updates=3)
+    params = _params(tmp_path, base, max_updates=3, layerdrop=0.99)
     with pytest.raises(RuntimeError, match="finished reduction in the prior iteration"):
         _run(params, tmp_path)

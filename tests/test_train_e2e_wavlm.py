@@ -115,6 +115,11 @@ def _params(tmp_path, base, shars, labels_path, max_updates):
             max_grad_norm=1.0,
             utterance_mix_prob=0.5,
             layerdrop=0.0,  # overrides the checkpoint's 0.1 (see the assert below)
+            # the large models' values; activation 0.0 differs from this base's 0.1
+            hidden_dropout=0.1,
+            attention_dropout=0.1,
+            activation_dropout=0.0,
+            feat_proj_dropout=0.1,
             head_lr_mult=10.0,
             target_batch_seconds=2,
             per_device_max_seconds=1,
@@ -152,7 +157,9 @@ def test_train_runs_checkpoints_atomically_and_resumes(tmp_path, monkeypatch, ca
     state = torch.load(ckpt / STATE_FILE, map_location="cpu")
     lrs = sorted({g["lr_mult"] for g in state["optimizer"]["param_groups"]})
     assert lrs == [1.0, 10.0]  # head trains at head_lr_mult x the encoder LR
-    assert WavLMModel.from_pretrained(out).config.layerdrop == 0.0  # pretrain.layerdrop applied
+    saved = WavLMModel.from_pretrained(out).config
+    assert saved.layerdrop == 0.0  # pretrain.layerdrop applied
+    assert saved.activation_dropout == 0.0  # and the dropouts (the base has 0.1)
 
     curves = _report(tmp_path, "pretrain_curves.csv").read_text().splitlines()
     assert curves[0].startswith("step,loss,masked_accuracy,unmasked_accuracy,pred_perplexity")

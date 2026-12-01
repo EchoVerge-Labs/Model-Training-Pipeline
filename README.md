@@ -436,6 +436,25 @@ reuses the 200 h one).
   transformer-only CoPT). `VARIANT=configs/variants/cnn.yaml` trains it too (full CoPT, the run
   is named `…-cnn`; more memory, so check `make phase0` with `PHASE0_ARGS=--no-freeze-cnn`
   first). Configurable for all five models.
+- **Dropout and LayerDrop**: set in each params file (`pretrain.layerdrop`, `hidden_dropout`,
+  `attention_dropout`, `activation_dropout`, `feat_proj_dropout`, and for XLS-R and wav2vec2
+  `feat_quantizer_dropout`), passed to the model when it is loaded, checked on the loaded model,
+  and logged to DagsHub from the loaded model. Training stops if the model did not take a value.
+  Every params file has its base model's own `config.json` values, which `main`'s trainers
+  already used (the HuBERT family set LayerDrop and inherited the dropouts; XLS-R and wav2vec2
+  inherited all of them), so making them explicit changed no training:
+
+  | Model | LayerDrop | hidden | attention | activation | feat_proj | quantizer |
+  |---|---|---|---|---|---|---|
+  | hubert (`hubert-large-ll60k`) | 0.1 | 0.1 | 0.1 | 0.0 | 0.1 | |
+  | mhubert147 (`mHuBERT-147`) | 0.1 | 0.1 | 0.1 | 0.1 | 0.1 | |
+  | wavlm (`wavlm-large`) | 0.1 | 0.1 | 0.1 | 0.0 | 0.1 | |
+  | xlsr (`wav2vec2-xls-r-300m`) | 0.1 | 0.1 | 0.1 | 0.0 | 0.1 | 0.0 |
+  | wav2vec2 (`wav2vec2-large-lv60`) | 0.0 | 0.1 | 0.1 | 0.1 | 0.1 | 0.0 |
+
+  These are not the values the models were originally pre-trained with (XLS-R and HuBERT-Large
+  used LayerDrop 0 and no dropout), so they are a candidate for a pilot; a change to them is a
+  change of method, and would come with a new pipeline version.
 
 ## Resuming after a crash
 

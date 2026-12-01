@@ -92,6 +92,7 @@ from pipeline.training.language_batching import (
     log_languages,
 )
 from pipeline.training.masked_model import MaskedPredictionModel
+from pipeline.training.regularization import check_loaded, regularization
 
 # Must be set before the first CUDA allocation. Less fragmentation on the GB10's
 # unified memory (same as main's wav2vec2 run).
@@ -290,8 +291,15 @@ def train(
 
     # ── Load model ──
     model = MaskedPredictionModel(
-        spec.hf_model_type, cfg.base_model, num_clusters=num_clusters, layerdrop=cfg.layerdrop
+        spec.hf_model_type,
+        cfg.base_model,
+        num_clusters=num_clusters,
+        regularization=regularization(cfg, "masked_prediction"),
     )
+    # What the model really has, checked against the params file; logged below.
+    loaded_regularization = check_loaded(model.config, regularization(cfg, "masked_prediction"))
+    if is_main:
+        print(f"Regularisation: {loaded_regularization}")
     if resume:
         model.load_checkpoint(resume[1])
         if is_main:
@@ -414,7 +422,7 @@ def train(
                 "num_clusters": num_clusters,
                 "freeze_feature_encoder": cfg.freeze_feature_encoder,
                 "cnn_params_trainable": feature_encoder_status(raw_model, spec)[1],
-                "layerdrop": cfg.layerdrop,
+                **loaded_regularization,
                 "utterance_mix_prob": cfg.utterance_mix_prob,
                 "normalize": normalize,
                 **nondefault_method_params(cfg),

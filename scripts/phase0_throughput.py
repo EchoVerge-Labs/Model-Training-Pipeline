@@ -32,6 +32,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from pipeline.models.registry import MODEL_REGISTRY, describe_feature_encoder
+from pipeline.training.regularization import regularization
 
 
 def load_model(model_key: str, params, device, freeze_cnn: bool):
@@ -45,13 +46,15 @@ def load_model(model_key: str, params, device, freeze_cnn: bool):
             MODEL_REGISTRY[model_key].hf_model_type,
             base_model,
             num_clusters=params.cluster.num_clusters,
-            layerdrop=params.pretrain.layerdrop,
+            regularization=regularization(params.pretrain, params.model_family),
         )
         extra = {"num_clusters": params.cluster.num_clusters}
     else:
         from transformers import Wav2Vec2ForPreTraining
 
-        model = Wav2Vec2ForPreTraining.from_pretrained(base_model)
+        model = Wav2Vec2ForPreTraining.from_pretrained(
+            base_model, **regularization(params.pretrain, params.model_family)
+        )
         quantizer_keys = [k for k in model.state_dict() if "quantizer" in k]
         assert len(quantizer_keys) > 0, "No quantizer weights — wrong checkpoint?"
         print(f"Quantizer keys present: {len(quantizer_keys)} ✓")

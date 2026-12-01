@@ -98,6 +98,7 @@ from pipeline.training.language_batching import (
     language_curves_header,
     log_languages,
 )
+from pipeline.training.regularization import check_loaded, regularization
 
 # ─── Tri-stage LR schedule ──────────────────────────────────────────────
 #
@@ -368,7 +369,12 @@ def train(
             )
 
     # ── Load model ──
-    model = Wav2Vec2ForPreTraining.from_pretrained(model_source)
+    # LayerDrop and dropouts come from the params file, not the checkpoint's config.json
+    # (pipeline.training.regularization), and are checked on the loaded model.
+    model = Wav2Vec2ForPreTraining.from_pretrained(
+        model_source, **regularization(cfg, "contrastive")
+    )
+    loaded_regularization = check_loaded(model.config, regularization(cfg, "contrastive"))
     # The model computes its own loss from config.diversity_loss_weight, and negatives are
     # sampled with config.num_negatives, so the params file only counts if it is applied here.
     model.config.diversity_loss_weight = cfg.diversity_loss_weight
@@ -379,6 +385,7 @@ def train(
             f"Diversity loss weight: {model.config.diversity_loss_weight}, "
             f"negatives per position: {model.config.num_negatives}"
         )
+        print(f"Regularisation: {loaded_regularization}")
 
     # CRITICAL: verify quantizer weights are present
     state_keys = set(model.state_dict().keys())
@@ -515,7 +522,7 @@ def train(
                     "gumbel_temperature_decay": cfg.gumbel_temperature_decay,
                     "freeze_feature_encoder": cfg.freeze_feature_encoder,
                     "cnn_params_trainable": feature_encoder_status(raw_model, spec)[1],
-                    "layerdrop": cfg.layerdrop,
+                    **loaded_regularization,
                     "normalize": normalize,
                     **nondefault_method_params(cfg),
                     **language_batching_params(lb),
