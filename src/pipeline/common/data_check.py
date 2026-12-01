@@ -52,8 +52,13 @@ def check_shards(shar_dir: str | Path, manifest: str | Path) -> dict:
             f"(extra: {extra[:5]}, missing: {missing[:5]})",
             "Re-run `make shard`.",
         )
+    # Every file's size (the audio tars are too big to hash at every start), and the
+    # sha256 of the small cuts.* files, which say what the tars hold.
     for name, entry in expected.items():
-        if "sha256" in entry and sha256_file(Path(shar_dir) / name) != entry["sha256"]:
+        path = Path(shar_dir) / name
+        if path.stat().st_size != entry["bytes"] or (
+            "sha256" in entry and sha256_file(path) != entry["sha256"]
+        ):
             _refuse(f"{shar_dir}/{name} changed after it was written", "Re-run `make shard`.")
     return prov
 

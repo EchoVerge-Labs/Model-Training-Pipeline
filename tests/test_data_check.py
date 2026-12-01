@@ -42,6 +42,14 @@ def test_leftover_shards_from_an_older_set_are_refused(run):
         check_training_data(params)
 
 
+def test_a_truncated_audio_shard_is_refused(run):
+    params, tmp_path = run
+    tar = min((tmp_path / "shars").glob("recording.*.tar"))
+    tar.write_bytes(tar.read_bytes()[:-512])
+    with pytest.raises(SystemExit, match="changed after it was written"):
+        check_training_data(params)
+
+
 def test_labels_made_for_other_shards_are_refused(run):
     params, tmp_path = run
     labels = sidecar(tmp_path / "labels.jsonl.gz")
