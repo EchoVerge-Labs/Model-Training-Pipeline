@@ -140,7 +140,7 @@ RUN=$(make -s name $M); echo $RUN             # -> xlsr300m-copt-si-ta-200h-v2: 
 make phase0 MODEL=xlsr                        # first run of a model/variant on this server: memory + time estimate
 tmux new -s "$RUN" "make train $M"            # 13,500 updates; checkpoints every 1,500; milestones 4500/9000/13500
 #   detach: Ctrl-b d   |   re-attach: tmux attach -t $RUN
-head -3 logs/$RUN/train.log                   # it names the run, its data and its model
+grep -m2 -E "^(Run|Base model):" logs/$RUN/train.log   # the run, its data and its base model
 tail -f reports/$RUN/pretrain_curves.csv      # progress (also the DagsHub ssl-pretraining run $RUN)
 ```
 
