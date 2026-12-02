@@ -138,7 +138,9 @@ smoke test, run step 3 for that model first (the smoke variant reuses the 200 h 
 export M="MODEL=xlsr"                         # e.g. "MODEL=wavlm VARIANT=configs/variants/cnn.yaml TAG=…"
 RUN=$(make -s name $M); echo $RUN             # -> xlsr300m-copt-si-ta-200h-v2: is it the run you mean?
 make phase0 MODEL=xlsr                        # first run of a model/variant on this server: memory + time estimate
-tmux new -s "$RUN" "make train $M"            # 13,500 updates; checkpoints every 1,500; milestones 4500/9000/13500
+tmux new -s "$RUN" "source .venv/bin/activate && make train $M; bash"
+#   13,500 updates; checkpoints every 1,500; milestones 4500/9000/13500. The window activates the
+#   venv itself (a tmux server started earlier would not have it) and stays open if training stops.
 #   detach: Ctrl-b d   |   re-attach: tmux attach -t $RUN
 grep -m2 -E "^(Run|Base model):" logs/$RUN/train.log   # the run, its data and its base model
 tail -f reports/$RUN/pretrain_curves.csv      # progress (also the DagsHub ssl-pretraining run $RUN)
