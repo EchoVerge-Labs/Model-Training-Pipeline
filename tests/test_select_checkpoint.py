@@ -238,3 +238,21 @@ def test_each_evaluation_uses_a_private_dir_that_is_removed_afterwards(fake_slsb
     first, second = fake_slsb.written
     assert first != second
     assert not first.exists() and not second.exists()
+
+
+def test_a_failed_eval_stops_the_selection_instead_of_ranking_last(tmp_path, monkeypatch):
+    raw = load_raw_params("params-xlsr.yaml")
+    raw["pretrain"]["output_dir"] = str(tmp_path / "model")
+    cfg = tmp_path / "p.yaml"
+    cfg.write_text(yaml.safe_dump(raw))
+    claim_run_folder(Params.from_yaml(str(cfg)))
+    for step in raw["pretrain"]["milestone_checkpoints"]:
+        _backbone(tmp_path / "model" / f"checkpoint-{step}")
+    scores = iter([0.7, float("inf"), 0.6])  # checkpoint-9000's eval failed
+    monkeypatch.setattr(select_checkpoint, "find_slsb", lambda version: ["slsb"])
+    monkeypatch.setattr(select_checkpoint, "evaluate_checkpoint", lambda *a, **k: next(scores))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["x", "--config", str(cfg), "--allow-incomplete"])
+    with pytest.raises(SystemExit, match="failed for checkpoint-9000"):
+        select_checkpoint.main()
+    assert not (tmp_path / "model" / "selected").exists()

@@ -191,11 +191,14 @@ def main():
         results[ckpt.name] = score
         print(f"  {ckpt.name}: {proxy_task} score = {score:.4f}")
 
-    # Pick best -- but never "select" a checkpoint when every eval failed
-    if all(score == float("inf") for score in results.values()):
+    # A failed eval scores inf, so it would only rank last and the others would be compared
+    # without it: never select unless every milestone was scored.
+    failed = [name for name, score in results.items() if score == float("inf")]
+    if failed:
         raise SystemExit(
-            "ERROR: every proxy eval failed -- not selecting a checkpoint. "
-            "Check checkpoint_selection.proxy_data_dir and the slsb errors above."
+            f"ERROR: the proxy eval failed for {', '.join(failed)} -- not selecting a checkpoint. "
+            "Fix the slsb errors above (and checkpoint_selection.proxy_data_dir), then re-run "
+            "`make ckpt`."
         )
     best_name = min(results, key=results.get)
     best_path = Path(cfg.output_dir) / best_name

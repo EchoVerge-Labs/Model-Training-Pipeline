@@ -501,6 +501,8 @@ The trainer stops a run that is clearly going nowhere, counted once per
 in each result's `details` (dev CER for ASR, dev accuracy for SID, …), never the test metric,
 so the test set never influences selection. The winner is copied to `models/<name>/selected/`,
 and the scores go to `reports/<name>/checkpoint_selection.json` and to the run on DagsHub.
+If the proxy eval fails for any milestone, `make ckpt` stops without selecting (a failed
+milestone would otherwise just rank last); fix the slsb error it prints and run it again.
 
 **Completion gate.** `make ckpt` and `make bench` refuse to run until the run's pre-training has
 **finished** (`reports/<name>/pretrain_metrics.json` with `completed: true`), so a half-trained
