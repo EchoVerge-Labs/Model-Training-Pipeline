@@ -16,6 +16,7 @@ from pipeline.common.checkpoints import has_backbone
 from pipeline.common.schema import Params, add_run_args, load_params, variants_arg
 from pipeline.common.tracking import RUN_FILE, RUN_ID_FILE, claim_run_folder, reopen_training_run
 from pipeline.eval.benchmark import require_complete_pretraining
+from pipeline.eval.slsb import SlsbNotFound, require_version, slsb_command
 
 # Checkpoints are ranked on the DEV score slsb records in each result entry's `details` (the
 # score its probe head was selected on), never on the test metric: choosing a checkpoint by
@@ -47,10 +48,27 @@ def find_milestone_checkpoints(model_dir: str, milestones: list[int]) -> list[Pa
     return [path for path in found.values() if has_backbone(path)]
 
 
+def find_slsb(expected_version: str) -> list[str]:
+    """The slsb command, found the way `make bench` finds it (pipeline.eval.slsb: $SLSB_BIN,
+    ../SLSB-benchmark/.venv, then PATH), after checking it is the protocol version
+    benchmark.slsb_version names: checkpoints scored on another version's probes are not
+    ranked on the protocol their benchmark uses."""
+    try:
+        slsb = slsb_command()
+        print(f"slsb {require_version(expected_version, slsb)} (= benchmark.slsb_version)")
+    except SlsbNotFound as e:
+        raise SystemExit(f"ERROR: {e}") from e
+    return slsb
+
+
 def evaluate_checkpoint(
-    ckpt_path: Path, task: str, seed: int, data_dir: str | None = None
+    ckpt_path: Path,
+    task: str,
+    seed: int,
+    data_dir: str | None = None,
+    slsb: list[str] | None = None,
 ) -> float:
-    """Run a fast proxy evaluation using slsb.
+    """Run a fast proxy evaluation using slsb (`slsb`: its command, default slsb_command()).
 
     slsb writes its results to <out>/results_<upstream-with-/-as-__>.json, a
     list of per-(task,language,seed) result entries -- not a flat
@@ -60,13 +78,15 @@ def evaluate_checkpoint(
     # slsb's output is only needed to read the score: a private directory per call (so
     # concurrent selections never collide) that is removed afterwards.
     with tempfile.TemporaryDirectory(prefix=f"ckpt_eval_{ckpt_path.name}_") as tmp:
-        return _evaluate(ckpt_path, task, seed, data_dir, Path(tmp))
+        return _evaluate(ckpt_path, task, seed, data_dir, Path(tmp), slsb or slsb_command())
 
 
-def _evaluate(ckpt_path: Path, task: str, seed: int, data_dir: str | None, out_dir: Path) -> float:
+def _evaluate(
+    ckpt_path: Path, task: str, seed: int, data_dir: str | None, out_dir: Path, slsb: list[str]
+) -> float:
     upstream = str(ckpt_path)
     cmd = [
-        "slsb",
+        *slsb,
         "run",
         "--upstream",
         upstream,
@@ -163,10 +183,11 @@ def main():
                 shutil.copy2(f, dest) if f.is_file() else shutil.copytree(f, dest)
         return
 
+    slsb = find_slsb(str(raw.get("benchmark", {}).get("slsb_version")))
     print(f"Evaluating {len(checkpoints)} checkpoints on proxy task: {proxy_task}")
     results = {}
     for ckpt in checkpoints:
-        score = evaluate_checkpoint(ckpt, proxy_task, proxy_seed, proxy_data)
+        score = evaluate_checkpoint(ckpt, proxy_task, proxy_seed, proxy_data, slsb)
         results[ckpt.name] = score
         print(f"  {ckpt.name}: {proxy_task} score = {score:.4f}")
 

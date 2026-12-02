@@ -55,6 +55,7 @@ def test_the_selection_lands_in_the_runs_own_folders(tmp_path, monkeypatch, conf
         _backbone(tmp_path / "model" / f"checkpoint-{step}")
 
     scores = iter([3.0, 1.0, 2.0])
+    monkeypatch.setattr(select_checkpoint, "find_slsb", lambda version: ["slsb"])
     monkeypatch.setattr(select_checkpoint, "evaluate_checkpoint", lambda *a, **k: next(scores))
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "argv", ["x", "--config", str(cfg), "--allow-incomplete", *tag_arg])
@@ -119,7 +120,30 @@ def _entry(metrics, details, status="ok"):
 
 
 def _score(name, task="asr"):
-    return select_checkpoint.evaluate_checkpoint(Path("/x") / name, task, 0)
+    return select_checkpoint.evaluate_checkpoint(Path("/x") / name, task, 0, slsb=["slsb"])
+
+
+# ── finding slsb ──────────────────────────────────────────────────────────────────────
+
+
+def _fake_slsb_bin(tmp_path, version):
+    script = tmp_path / "slsb"
+    script.write_text(f"#!/bin/sh\necho 'slsb {version}'\n")
+    script.chmod(0o755)
+    return script
+
+
+def test_ckpt_finds_slsb_where_bench_does(tmp_path, monkeypatch):
+    """$SLSB_BIN (here an slsb outside PATH, like a separate venv) is used, as for make bench."""
+    script = _fake_slsb_bin(tmp_path, "0.5.0")
+    monkeypatch.setenv("SLSB_BIN", str(script))
+    assert select_checkpoint.find_slsb("0.5.0") == [str(script)]
+
+
+def test_ckpt_refuses_another_slsb_version(tmp_path, monkeypatch):
+    monkeypatch.setenv("SLSB_BIN", str(_fake_slsb_bin(tmp_path, "0.4.0")))
+    with pytest.raises(SystemExit, match="not comparable"):
+        select_checkpoint.find_slsb("0.5.0")
 
 
 def test_ranking_follows_the_dev_score_even_when_the_test_metric_disagrees(fake_slsb):
@@ -193,6 +217,7 @@ def test_the_report_says_which_score_it_ranked_on(tmp_path, monkeypatch):
     claim_run_folder(Params.from_yaml(str(cfg)))
     for step in raw["pretrain"]["milestone_checkpoints"]:
         _backbone(tmp_path / "model" / f"checkpoint-{step}")
+    monkeypatch.setattr(select_checkpoint, "find_slsb", lambda version: ["slsb"])
     monkeypatch.setattr(select_checkpoint, "evaluate_checkpoint", lambda *a, **k: 1.0)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "argv", ["x", "--config", str(cfg), "--allow-incomplete"])
