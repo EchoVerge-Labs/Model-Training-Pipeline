@@ -1,10 +1,10 @@
-.PHONY: setup lint test phase0 snapshot index select pull shard fit-kmeans labels train ckpt bench report name run-name all clean help
+.PHONY: setup lint test check-slsb phase0 snapshot index select pull shard fit-kmeans labels train ckpt bench report name run-name all clean help
 
 # Load local credentials/config for recipes. Values already supplied by the
 # shell win over .env (make's own include would otherwise overwrite them, e.g.
 # NODE_RANK=1 make train would silently run as rank 0): remember what the
 # environment had, include .env, then put those values back.
-ENV_VARS := DAGSHUB_USER DAGSHUB_TOKEN GOOGLE_SHEET_ID GOOGLE_CLIENT_SECRET_JSON HF_TOKEN MASTER_ADDR MASTER_PORT NNODES NODE_RANK
+ENV_VARS := DAGSHUB_USER DAGSHUB_TOKEN GOOGLE_SHEET_ID GOOGLE_CLIENT_SECRET_JSON HF_TOKEN MASTER_ADDR MASTER_PORT NNODES NODE_RANK SLSB_BIN SLSB_DIR
 $(foreach v,$(ENV_VARS),$(if $(filter environment,$(origin $(v))),$(eval _SHELL_$(v) := $($(v)))))
 -include .env
 $(foreach v,$(ENV_VARS),$(if $(filter environment,$(origin _SHELL_$(v))),,$(if $(filter file,$(origin _SHELL_$(v))),$(eval $(v) := $(_SHELL_$(v))))))
@@ -120,6 +120,9 @@ train:  ## continued pre-training of MODEL -> models/<run>/, reports/<run>/ (HuB
 	$(REQUIRE_MODEL)
 	@mkdir -p logs/$(RUN)
 	bash -o pipefail -c 'bash scripts/launch_pretrain.sh --config $(CONFIG) $(RUN_ARGS) 2>&1 | tee -a logs/$(RUN)/train.log'
+
+check-slsb:  ## the slsb make ckpt / make bench will run (SLSB_BIN, else ../SLSB-benchmark/.venv, else PATH) and its version
+	@$(PYTHON) -m pipeline.eval.slsb
 
 ckpt:  ## select the best checkpoint via proxy eval -> models/<run>/selected/
 	$(REQUIRE_MODEL)

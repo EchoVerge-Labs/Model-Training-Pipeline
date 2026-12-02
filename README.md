@@ -47,7 +47,7 @@ cd ~/EchoVerge-LABS/Model-Training-Pipeline   # or wherever this server's checko
 git status                       # the branch you mean, and no uncommitted code (training refuses it)
 source .venv/bin/activate        # make train needs `torchrun` from the venv
 set -a; source .env; set +a      # DagsHub login for MLflow (DAGSHUB_USER / DAGSHUB_TOKEN)
-slsb --version                   # must print slsb 0.5.0 (installed from ../SLSB-benchmark)
+make check-slsb                  # the slsb make ckpt / make bench will run: must say slsb 0.5.0
 ```
 
 `make train` and `make phase0` start **real, hours-to-days-long GPU jobs on shared hardware**:
@@ -58,7 +58,8 @@ run them in `tmux`, and check nothing else of this pipeline is running on the GP
 ### 1. Once per server: install
 
 See [Setup](#setup): the venv, `make setup`, `slsb` from `../SLSB-benchmark` at v0.5.0, and
-`.env` from `.env.example`. Then `make test` (GPU) and `make lint` should both pass.
+`.env` from `.env.example`. Then `make test` (GPU) and `make lint` should both pass, and
+`make check-slsb` should print `slsb 0.5.0`.
 
 ### 2. Once per server: the training data (data A)
 
@@ -77,6 +78,8 @@ make shard     # cut and pack them -> data/shars/si-ta-200h/ + data/shars/si-ta-
   run again; `FORCE=1` rebuilds.
 - **Shards made before the provenance record** (for example the old `data/shars/cuts.*`
   layout) are refused by every later step, with a message saying to re-run `make shard`.
+  Nothing reads the old flat files (`data/shars/cuts.*`, `data/shars/recording.*`), so once
+  `data/shars/si-ta-200h/` exists they can be deleted.
 - Do **not** run `make snapshot`, `make index` or `make select` here: data A's manifests are
   committed, and `make select` refuses to replace them (see [New selections](#new-selections)).
 
@@ -246,8 +249,11 @@ cp .env.example .env              # then fill DAGSHUB_TOKEN, GOOGLE_SHEET_ID,
 
 > **slsb:** install it from the sibling **`../SLSB-benchmark`** checkout at **v0.5.0**, which is
 > what `make ckpt`/`make bench` use for the CLI, its benchmark data (`benchmark.slsb_data_dir`)
-> and its leaderboard logger (`scripts/log_results.py`). `make bench` refuses any other slsb
-> version (`benchmark.slsb_version`); the `[benchmark]` extra in `pyproject.toml` pins the same tag.
+> and its leaderboard logger (`scripts/log_results.py`). Both look for the `slsb` executable in
+> this order: `SLSB_BIN`, then `../SLSB-benchmark/.venv/bin/slsb`, then `slsb` on `PATH`. If this
+> server's slsb is somewhere else (for example `~/venv/bin/slsb`), set `SLSB_BIN` to it in `.env`.
+> `make check-slsb` prints the one they will use and its version. Both refuse any version other
+> than `benchmark.slsb_version`; the `[benchmark]` extra in `pyproject.toml` pins the same tag.
 
 ## Configuration
 

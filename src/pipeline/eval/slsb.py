@@ -78,3 +78,13 @@ def require_version(expected: str, command: list[str] | None = None) -> str:
             f"SLSB-benchmark (git checkout v{expected}) or change benchmark.slsb_version."
         )
     return have
+
+
+if __name__ == "__main__":  # make check-slsb
+    import sys
+
+    try:
+        command = slsb_command()
+        print(f"{command[0]}: slsb {slsb_version(command)}")
+    except SlsbNotFound as e:
+        sys.exit(f"ERROR: {e}")
