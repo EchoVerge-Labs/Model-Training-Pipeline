@@ -19,7 +19,7 @@ ModelFamily = Literal["masked_prediction", "contrastive"]
 
 @dataclass(frozen=True)
 class ModelSpec:
-    key: str  # MODEL=<key>; also names params-<key>.yaml and reports/phase0-<key>.json
+    key: str  # MODEL=<key>; also names params-<key>.yaml and logs/phase0/<key>-*.json
     family: ModelFamily
     base_model: str  # the checkpoint continued pre-training starts from
     hf_model_type: str  # the checkpoint's config.model_type

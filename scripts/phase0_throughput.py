@@ -10,7 +10,8 @@ Usage:
     python scripts/phase0_throughput.py --model xlsr --precision bf16
 
 Output:
-    reports/phase0-<model>.json — machine-readable results
+    logs/phase0/<model>-cnn-<frozen|trainable>.json — machine-readable results (this server's;
+    git ignores logs/, so the measurements committed under reports/ are never overwritten)
     stdout — human-readable summary
 
 --model is one of mhubert147, hubert, wavlm, xlsr, wav2vec2. It picks the params file,
@@ -264,7 +265,8 @@ def measure_throughput(
     print("    2. Re-run with --nnodes=2 for 2-node scaling factor")
     print("    3. Replace synthetic data with real shards for IO test")
 
-    out_path = Path(f"reports/phase0-{model_key}.json")
+    cnn = "frozen" if freeze_cnn else "trainable"
+    out_path = Path(f"logs/phase0/{model_key}-cnn-{cnn}.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w") as f:
         json.dump(results, f, indent=2)

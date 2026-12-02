@@ -67,6 +67,11 @@ make pull      # copy data A's clips from the Drive mount to data/raw/ (skips fi
 make shard     # cut and pack them -> data/shars/si-ta-200h/ + data/shars/si-ta-200h.provenance.json
 ```
 
+- **No Drive mount on this server?** If every clip is already under `data/raw/`, `make pull`
+  still passes (`missing 0`) but says the Drive is not mounted: it could only check that each
+  clip exists, not compare it with the Drive. Its report goes to
+  `logs/data/si-ta-200h/materialise.json` (this server's copy; git ignores `logs/`), so the
+  committed `reports/data/si-ta-200h/` is never rewritten.
 - **Done already?** `make shard` prints `... is up to date ...; nothing to do` when the shards
   were made from the current manifest with the current settings and are intact. It is safe to
   run again; `FORCE=1` rebuilds.
@@ -428,7 +433,9 @@ reuses the 200 h one).
 ## Training knobs
 
 - **Memory / OOM**: run `make phase0 MODEL=<key>` first; it prints peak GPU memory and a
-  wall-clock estimate for the configured `max_updates`. If training OOMs, lower
+  wall-clock estimate for the configured `max_updates`, and saves them to
+  `logs/phase0/<key>-cnn-<frozen|trainable>.json` (this server's; the older measurements
+  committed as `reports/phase0-<key>.json` are kept and never overwritten). If training OOMs, lower
   `pretrain.per_device_max_seconds` in the model's params file (e.g. 200 → 150; gradient
   accumulation keeps the effective batch the same). `PHASE0_ARGS=--no-freeze-cnn` measures the
   trainable-CNN case.
