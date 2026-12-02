@@ -70,11 +70,11 @@ stages:
     params:
       - params-data.yaml:
           - select.drive_root
+    # Its report (logs/data/si-ta-200h/materialise.json) describes one server's copy, so it
+    # is not an output: git ignores logs/.
     outs:
       - data/raw/:
           persist: true
-      - reports/data/si-ta-200h/materialise.json:
-          cache: false
 
   shard:
     cmd: python -m pipeline.data.shard --config params-data.yaml

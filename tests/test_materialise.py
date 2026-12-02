@@ -75,3 +75,49 @@ def test_an_already_local_clip_is_done_even_if_the_mount_is_detached(tmp_path):
     assert copy_one(missing_src, dst) == ("skipped", 5)
     # genuinely absent on both sides is still an error
     assert copy_one(missing_src, tmp_path / "raw" / "nope.wav") == ("missing", 0)
+
+
+def test_pull_without_the_drive_says_so_and_leaves_the_committed_report(
+    tmp_path, monkeypatch, capsys
+):
+    """make pull's report is this server's: it goes to logs/ (git-ignored), never over the
+    committed reports/data/<data id>/materialise.json, and a missing mount is reported."""
+    import sys
+    from pathlib import Path
+
+    from pipeline.data import materialise as stage
+
+    repo = Path(__file__).resolve().parents[1]
+    _, files = _drive(tmp_path)
+    manifests = tmp_path / "manifests"
+    manifests.mkdir()
+    for split in ("train", "dev"):
+        (manifests / f"{split}.jsonl").write_text(
+            "".join(json.dumps({"filename": name}) + "\n" for name in files)
+        )
+    raw = tmp_path / "raw"
+    for name, data in files.items():  # already copied earlier; the Drive is not mounted now
+        (raw / name).parent.mkdir(parents=True, exist_ok=True)
+        (raw / name).write_bytes(data)
+    variant = tmp_path / "v.yaml"
+    variant.write_text(
+        f"select:\n  manifest_dir: {manifests}\n  drive_root: {tmp_path / 'not-mounted'}\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "x",
+            "--config",
+            str(repo / "params-data.yaml"),
+            f"--variant={variant}",
+            "--raw-dir",
+            str(raw),
+        ],
+    )
+    stage.main()
+    report = json.loads((tmp_path / "logs/data/si-ta-200h/materialise.json").read_text())
+    assert (report["skipped"], report["missing"], report["drive_mounted"]) == (3, 0, False)
+    assert not (tmp_path / "reports").exists()
+    assert "is not mounted" in capsys.readouterr().out

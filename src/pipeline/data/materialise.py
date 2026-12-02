@@ -9,7 +9,11 @@ plain file copy -- no rclone API calls.
 Idempotent and resumable: a destination whose size already matches the source
 is skipped, and copies land via a .part file so a crash never leaves a
 truncated file that looks complete. Exits non-zero if any file is missing or
-fails, since the paths come from an index of this same mount.
+fails, since the paths come from an index of this same mount. Without the mount, a clip
+already in data/raw/ is only checked to exist (see copy_one), and the run says so.
+
+Its report describes one server's copy, so it goes to logs/data/<data id>/materialise.json,
+which git ignores; the committed reports/ keep only what is the same on every server.
 """
 
 import argparse
@@ -98,18 +102,25 @@ def main():
     add_data_args(parser)
     parser.add_argument("--raw-dir", default="data/raw")
     parser.add_argument("--workers", type=int, default=16)
-    parser.add_argument("--report", default=None, help="default reports/data/<data id>/")
+    parser.add_argument("--report", default=None, help="default logs/data/<data id>/")
     args = parser.parse_args()
 
     params = DataParams.from_yaml(args.config, variants_arg(args.variant), args.tag)
     cfg = params.select
-    args.report = args.report or str(params.reports_dir / "materialise.json")
+    args.report = args.report or str(Path("logs/data") / params.data_id / "materialise.json")
     drive_root = Path(os.path.expanduser(cfg.drive_root))
+    if not drive_root.is_dir():
+        print(
+            f"NOTE: the Drive root {drive_root} is not mounted. Clips already under "
+            f"{args.raw_dir}/ are only checked to exist, not against the Drive, and missing "
+            f"clips cannot be copied."
+        )
     manifest_dir = Path(cfg.manifest_dir)
     filenames = read_filenames([manifest_dir / "train.jsonl", manifest_dir / "dev.jsonl"])
     print(f"Copying {len(filenames):,} files from {drive_root} to {args.raw_dir}/ ...")
 
     report = materialise(filenames, drive_root, Path(args.raw_dir), args.workers)
+    report["drive_mounted"] = drive_root.is_dir()
     Path(args.report).parent.mkdir(parents=True, exist_ok=True)
     with open(args.report, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2, ensure_ascii=False)
