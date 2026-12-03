@@ -356,7 +356,8 @@ def pe_health_metrics(
     """Adapter health at a log step: mean gradient norms over the window, the branch/W_o
     output ratio and conv spread of the latest (masked) training forward, and the conv
     spread of the same micro-batch without SSL masking -- what the adapters see downstream
-    (a large gap means utterance-level GroupNorm statistics differ between the two)."""
+    (a large gap means utterance-level GroupNorm statistics differ between the two) -- and,
+    from that unmasked eval forward (every layer runs), each layer's delta ratio."""
     metrics = {
         "train/adapter_grad_norm": round(adapter_gn, 6),
         "train/head_grad_norm": round(head_gn, 6),
@@ -364,17 +365,30 @@ def pe_health_metrics(
     metrics.update(
         {f"train/{k}": round(v, 6) for k, v in adapter_health(raw_model.backbone).items()}
     )
-    if "train/gc_lora_conv_std" not in metrics:  # no convolution (LoRA-Output control)
-        return metrics
     was_training = raw_model.training
     raw_model.eval()  # no dropout or LayerDrop, so every layer reports
     with torch.no_grad(), torch.autocast(device_type="cuda", dtype=amp_dtype, enabled=use_amp):
         raw_model(input_values, attention_mask=attention_mask)
     raw_model.train(was_training)
-    unmasked = adapter_health(raw_model.backbone).get("gc_lora_conv_std")
-    if unmasked is not None:
-        metrics["train/gc_lora_conv_std_unmasked"] = round(unmasked, 6)
+    unmasked = adapter_health(raw_model.backbone, per_layer=True)
+    if "gc_lora_conv_std" in unmasked:  # not in the LoRA-Output control
+        metrics["train/gc_lora_conv_std_unmasked"] = round(unmasked["gc_lora_conv_std"], 6)
+    for key, value in unmasked.items():
+        if key.startswith("adapter_delta_ratio/layer_"):
+            metrics[f"train/{key.replace('adapter_delta_ratio', 'delta_ratio_unmasked')}"] = round(
+                value, 6
+            )
     return metrics
+
+
+def pe_layers_header(layers: int) -> str:
+    return "step," + ",".join(f"layer_{i:02d}" for i in range(layers))
+
+
+def pe_layers_row(step: int, metrics: dict, layers: int) -> str:
+    """One row of pretrain_pe_layers.csv: each layer's unmasked delta ratio at `step`."""
+    values = [metrics.get(f"train/delta_ratio_unmasked/layer_{i:02d}") for i in range(layers)]
+    return f"{step}," + ",".join("" if v is None else f"{v:.6f}" for v in values)
 
 
 def train(
@@ -605,8 +619,12 @@ def train(
     # CSV for loss curves (and per-language curves for a homogeneous run)
     curves_path = reports_dir / "pretrain_curves.csv"
     lang_curves_path = reports_dir / "pretrain_language_curves.csv"
+    # PE-CoPT: each layer's adapter delta ratio, for plots without DagsHub
+    pe_layers_path = reports_dir / "pretrain_pe_layers.csv"
     if is_main:
         prepare_curves(curves_path, resume_step, CURVES_HEADER)
+        if cfg.pecopt.is_parameter_efficient:
+            prepare_curves(pe_layers_path, resume_step, pe_layers_header(injected))
         if homogeneous:
             prepare_curves(lang_curves_path, resume_step, language_curves_header(lb.languages))
 
@@ -798,6 +816,8 @@ def train(
                     )
                 )
                 accum_adapter_grad_norm = accum_head_grad_norm = 0.0
+                with open(pe_layers_path, "a") as f:
+                    f.write(pe_layers_row(global_step, metrics, injected) + "\n")
 
             if mlflow_logger:
                 mlflow_logger.log_metrics(metrics, step=global_step)

@@ -392,12 +392,18 @@ def load_adapters(encoder, ckpt_dir) -> dict:
     return record
 
 
-def adapter_health(encoder) -> dict[str, float]:
+def adapter_health(encoder, per_layer: bool = False) -> dict[str, float]:
     """From the encoder's latest forward, averaged over its layers: the branch's output norm
     relative to W_o z's (adapter_delta_ratio) and the depthwise conv output's utterance-level
-    standard deviation (gc_lora_conv_std, the scale its GroupNorm removes)."""
+    standard deviation (gc_lora_conv_std, the scale its GroupNorm removes). per_layer adds
+    each layer's adapter_delta_ratio as adapter_delta_ratio/layer_NN (after a forward that
+    ran every layer: in training mode LayerDrop skips some, which keep an older value)."""
     branches = list(adapter_modules(encoder).values())
     out = {}
+    if per_layer:
+        for i, b in enumerate(branches):
+            if getattr(b, "last_delta_ratio", None) is not None:
+                out[f"adapter_delta_ratio/layer_{i:02d}"] = b.last_delta_ratio.float().item()
     for key, attr in (
         ("adapter_delta_ratio", "last_delta_ratio"),
         ("gc_lora_conv_std", "last_conv_std"),

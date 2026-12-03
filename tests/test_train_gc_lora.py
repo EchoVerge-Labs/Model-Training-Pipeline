@@ -23,8 +23,13 @@ def _gc_lora_params(tmp_path, base, shars, labels_path):
 def test_head_warmup_then_adapters_train(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     base, shars, labels_path = _setup(tmp_path)
-    train(_gc_lora_params(tmp_path, base, shars, labels_path))
+    params = _gc_lora_params(tmp_path, base, shars, labels_path)
+    train(params)
     assert "gc_lora injected into 2 layers" in capsys.readouterr().out
+    rows = (params.reports_dir / "pretrain_pe_layers.csv").read_text().splitlines()
+    assert rows[0] == "step,layer_00,layer_01"
+    last = [float(v) for v in rows[-1].split(",")[1:]]
+    assert len(rows) > 1 and all(v > 0 for v in last)  # every layer reports, and has moved
 
     def adapter_b(folder):
         weights = load_file(tmp_path / "out" / folder / "gc_lora.safetensors")
@@ -137,4 +142,5 @@ def test_pe_runs_log_their_settings_and_adapter_health(tmp_path):
     assert metrics["train/adapter_grad_norm"] == 0.5
     assert metrics["train/adapter_delta_ratio"] == 0.0  # B starts at zero
     assert metrics["train/gc_lora_conv_std"] > 0 and metrics["train/gc_lora_conv_std_unmasked"] > 0
+    assert [metrics[f"train/delta_ratio_unmasked/layer_{i:02d}"] for i in (0, 1)] == [0.0, 0.0]
     assert model.training  # put back in training mode
