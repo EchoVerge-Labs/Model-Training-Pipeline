@@ -54,6 +54,9 @@ RUN_ARGS := $(foreach v,$(subst $(comma), ,$(VARIANT)),--variant=$(v)) $(if $(TA
 INCOMPLETE_ARG := $(if $(ALLOW_INCOMPLETE),--allow-incomplete)
 NAME_CMD = $(PYTHON) -m pipeline.common.naming --config $(CONFIG) $(RUN_ARGS)
 RUN = $(shell $(NAME_CMD))
+# Second recipe line of the run targets: a config that cannot be named (the error is printed
+# above) must stop make, not go on with an empty name (logs//train.log, a torchrun to nowhere).
+REQUIRE_RUN = $(if $(RUN),,$(error could not compute the run name for MODEL=$(MODEL) VARIANT=$(VARIANT) TAG=$(TAG); see the error above))
 # the bench log goes with what is benchmarked: the run, or the model's frozen baseline
 BENCH_LOG = logs/$(if $(FROZEN),$(shell $(NAME_CMD) --frozen),$(if $(UPSTREAM),$(or $(NAME),adhoc),$(RUN)))/bench.log
 
@@ -118,6 +121,7 @@ endif
 
 train:  ## continued pre-training of MODEL -> models/<run>/, reports/<run>/ (HuBERT family: `make labels` first)
 	$(REQUIRE_MODEL)
+	$(REQUIRE_RUN)
 	@mkdir -p logs/$(RUN)
 	bash -o pipefail -c 'bash scripts/launch_pretrain.sh --config $(CONFIG) $(RUN_ARGS) 2>&1 | tee -a logs/$(RUN)/train.log'
 
@@ -126,16 +130,19 @@ check-slsb:  ## the slsb make ckpt / make bench will run (SLSB_BIN, else ../SLSB
 
 ckpt:  ## select the best checkpoint via proxy eval -> models/<run>/selected/
 	$(REQUIRE_MODEL)
+	$(REQUIRE_RUN)
 	@mkdir -p logs/$(RUN)
 	bash -o pipefail -c '$(PYTHON) -m pipeline.eval.select_checkpoint --config $(CONFIG) $(RUN_ARGS) $(INCOMPLETE_ARG) 2>&1 | tee -a logs/$(RUN)/ckpt.log'
 
 bench:  ## SLSB benchmark -> reports/<run>/bench/ + one leaderboard row; FROZEN=1 for <model>-frozen, UPSTREAM= NAME= for any other
 	$(REQUIRE_MODEL)
+	$(REQUIRE_RUN)
 	@mkdir -p $(dir $(BENCH_LOG))
 	bash -o pipefail -c '$(PYTHON) -m pipeline.eval.benchmark --config $(CONFIG) $(RUN_ARGS) $(INCOMPLETE_ARG) $(if $(FROZEN),--frozen) $(if $(UPSTREAM),--upstream=$(UPSTREAM)) $(if $(NAME),--name=$(NAME)) $(if $(OUT),--out=$(OUT)) $(if $(NOTE),--note="$(NOTE)") $(if $(REPLACE),--replace) $(if $(CARRY_OVER),--carry-over) $(if $(NO_LOG),--no-log) $(if $(DRY_RUN),--dry-run) 2>&1 | tee -a $(BENCH_LOG)'
 
 report:  ## results table of the run vs its frozen baselines -> reports/<run>/results.md
 	$(REQUIRE_MODEL)
+	$(REQUIRE_RUN)
 	$(PYTHON) -m pipeline.eval.report --config $(CONFIG) $(RUN_ARGS)
 
 # ── Full pipeline ───────────────────────────────────
