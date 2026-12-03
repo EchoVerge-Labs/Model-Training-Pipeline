@@ -31,7 +31,13 @@ def test_a_params_file_can_pick_a_method():
 
 
 @pytest.mark.parametrize(
-    "bad", [{"method": "prefix_tuning"}, {"adapter_placement": "before_layer"}, {"lora_rank": 0}]
+    "bad",
+    [
+        {"method": "prefix_tuning"},
+        {"adapter_placement": "before_layer"},
+        {"lora_rank": 0},
+        {"gc_lora_rnak": 4},
+    ],
 )
 def test_invalid_settings_are_rejected(bad):
     with pytest.raises(ValidationError):

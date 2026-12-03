@@ -9,7 +9,7 @@ Pure pydantic, so the schema can use it without importing torch.
 
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 TrainingMethod = Literal["full_copt", "residual_adapter", "lora", "gc_lora"]
 # The DRAFT paper says adapters go "after each encoder block" without saying where, so the
@@ -18,6 +18,10 @@ AdapterPlacement = Literal["after_attention", "after_ffn", "after_layer"]
 
 
 class PECoPTConfig(BaseModel):
+    # A misspelt or unknown key would otherwise be dropped without a word, and the run would
+    # train with the default it meant to change.
+    model_config = ConfigDict(extra="forbid")
+
     method: TrainingMethod = "full_copt"
 
     # Residual adapter (DRAFT)
