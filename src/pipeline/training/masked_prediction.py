@@ -362,6 +362,8 @@ def pe_health_metrics(
     metrics.update(
         {f"train/{k}": round(v, 6) for k, v in adapter_health(raw_model.backbone).items()}
     )
+    if "train/gc_lora_conv_std" not in metrics:  # no convolution (LoRA-Output control)
+        return metrics
     was_training = raw_model.training
     raw_model.eval()  # no dropout or LayerDrop, so every layer reports
     with torch.no_grad(), torch.autocast(device_type="cuda", dtype=amp_dtype, enabled=use_amp):

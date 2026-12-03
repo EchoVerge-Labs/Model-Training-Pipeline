@@ -46,6 +46,9 @@ class PECoPTConfig(BaseModel):
     # Dropout after the second pointwise conv, inside the internal residual (official code).
     gc_lora_dropout: float = Field(default=0.1, ge=0, lt=1)
     gc_lora_norm: GCLoRANorm = "masked_gn"
+    # False drops the gated convolution and leaves the plain A -> B path on W_o's input:
+    # the LoRA-Output control, which tells whether the convolution or any W_o adaptation helps.
+    gc_lora_conv: bool = True
 
     # Optimisation of a PE-CoPT run (used by the methods listed in FIELDS_ADDED_AFTER_V2).
     # The adapters and the new head get their own peak LRs instead of pretrain.peak_lr x
@@ -69,7 +72,11 @@ class PECoPTConfig(BaseModel):
         "head_lr": ("gc_lora",),
         "head_warmup_updates": ("gc_lora",),
         "adapter_weight_decay": ("gc_lora",),
+        "gc_lora_conv": ("gc_lora",),
     }
+    # Fields also left out of the fingerprint while they hold their default, because they
+    # were added after the first GC-LoRA fingerprints were fixed.
+    OMITTED_AT_DEFAULT: ClassVar[tuple[str, ...]] = ("gc_lora_conv",)
 
     @field_validator("gc_lora_kernel_size")
     @classmethod
@@ -89,4 +96,7 @@ class PECoPTConfig(BaseModel):
         for field, methods in self.FIELDS_ADDED_AFTER_V2.items():
             if self.method not in methods:
                 dump.pop(field, None)
+        for field in self.OMITTED_AT_DEFAULT:
+            if field in dump and dump[field] == type(self).model_fields[field].default:
+                dump.pop(field)
         return dump

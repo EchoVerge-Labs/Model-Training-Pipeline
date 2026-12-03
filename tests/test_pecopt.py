@@ -103,6 +103,23 @@ def test_post_v2_fields_only_enter_the_fingerprint_of_their_method(monkeypatch):
     assert PECoPTConfig(method="gc_lora").fingerprint_dump()["gc_lora_rank"] == 8
 
 
+def test_the_convolution_switch_enters_the_fingerprint_only_when_off():
+    # gc_lora_conv came after the first GC-LoRA runs: at its default it leaves their
+    # fingerprint as it was; the LoRA-Output control (False) gets its own.
+    assert "gc_lora_conv" not in PECoPTConfig(method="gc_lora").fingerprint_dump()
+    assert (
+        PECoPTConfig(method="gc_lora", gc_lora_conv=False).fingerprint_dump()["gc_lora_conv"]
+        is False
+    )
+    assert "gc_lora_conv" not in PECoPTConfig(gc_lora_conv=False).fingerprint_dump()
+
+    from pipeline.common.schema import load_params
+    from pipeline.common.tracking import run_record
+
+    _, params = load_params("params-wavlm.yaml", ["configs/variants/gclora.yaml"])
+    assert run_record(params)["fingerprint"] == "a414bbcabd357e2a"  # as before the switch
+
+
 def test_gclora_variant_spells_out_the_defaults():
     from pipeline.common.schema import load_params
 

@@ -68,16 +68,23 @@ class GCLoRAModule(nn.Module):
         kernel_size: int = 31,
         dropout: float = 0.1,
         norm: str = "masked_gn",
+        conv: bool = True,
     ):
         super().__init__()
         if kernel_size % 2 == 0:
             raise ValueError(f"kernel_size must be odd, got {kernel_size}")
         if norm not in ("masked_gn", "ln"):
             raise ValueError(f"unknown GC-LoRA norm {norm!r}")
-        self.rank, self.norm_kind = rank, norm
+        self.rank, self.norm_kind, self.conv = rank, norm, conv
         self.scaling = alpha / rank
 
         self.lora_A = nn.Linear(in_dim, rank, bias=False)
+        self.lora_B = nn.Linear(rank, in_dim, bias=False)
+        if conv:
+            self._build_conv(rank, kernel_size, dropout, norm)
+        self.reset_parameters()
+
+    def _build_conv(self, rank: int, kernel_size: int, dropout: float, norm: str) -> None:
         self.pointwise_conv1 = nn.Conv1d(rank, 2 * rank, kernel_size=1, bias=False)
         self.glu = nn.GLU(dim=1)
         self.depthwise_conv = nn.Conv1d(
@@ -87,12 +94,12 @@ class GCLoRAModule(nn.Module):
         self.act = nn.SiLU()
         self.pointwise_conv2 = nn.Conv1d(rank, rank, kernel_size=1, bias=False)
         self.dropout = nn.Dropout(dropout)
-        self.lora_B = nn.Linear(rank, in_dim, bias=False)
-        self.reset_parameters()
 
     def reset_parameters(self) -> None:
         nn.init.kaiming_uniform_(self.lora_A.weight, a=math.sqrt(5))
         nn.init.zeros_(self.lora_B.weight)
+        if not self.conv:
+            return
         nn.init.xavier_uniform_(self.pointwise_conv1.weight)
         nn.init.kaiming_normal_(self.depthwise_conv.weight)
         nn.init.xavier_uniform_(self.pointwise_conv2.weight)
@@ -120,6 +127,9 @@ class GCLoRAModule(nn.Module):
         h = self.lora_A(z)  # (B, T, r)
         if valid is not None:
             h = h * valid[..., None].to(h.dtype)
+        if not self.conv:  # LoRA-Output: the A -> B path alone
+            out = self.lora_B(h) * self.scaling
+            return out if valid is None else out * valid[..., None].to(out.dtype)
         h = h.transpose(1, 2)  # (B, r, T)
         residual = h
 
@@ -148,6 +158,7 @@ def gc_lora_module(config, dim: int) -> GCLoRAModule:
         kernel_size=config.gc_lora_kernel_size,
         dropout=config.gc_lora_dropout,
         norm=config.gc_lora_norm,
+        conv=config.gc_lora_conv,
     )
 
 
@@ -296,6 +307,7 @@ def adapter_record(encoder, config) -> dict:
         "kernel_size": config.gc_lora_kernel_size,
         "dropout": config.gc_lora_dropout,
         "norm": config.gc_lora_norm,
+        "conv": config.gc_lora_conv,
         "adapter_file": ADAPTER_FILE,
         "adapter_params": sum(v.numel() for v in adapters.values()),
         "lora_b_abs_max": b_max,  # 0.0: the adapters never trained (head warm-up only)
@@ -352,8 +364,10 @@ def load_adapters(encoder, ckpt_dir) -> dict:
         "kernel_size": config.gc_lora_kernel_size,
         "dropout": config.gc_lora_dropout,
         "norm": config.gc_lora_norm,
+        "conv": config.gc_lora_conv,
     }
-    differ = {k: (record.get(k), v) for k, v in expected.items() if record.get(k) != v}
+    found = {**record, "conv": record.get("conv", True)}  # records before the switch: conv
+    differ = {k: (found.get(k), v) for k, v in expected.items() if found.get(k) != v}
     if _major_minor(record.get("transformers", "")) != _major_minor(transformers.__version__):
         differ["transformers"] = (record.get("transformers"), transformers.__version__)
     if differ:

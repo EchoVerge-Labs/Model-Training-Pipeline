@@ -49,6 +49,22 @@ def test_without_a_mask_it_computes_the_official_module():
         torch.testing.assert_close(m(z), official, atol=1e-5, rtol=1e-5)
 
 
+def test_without_the_convolution_it_is_plain_lora_on_the_output_projection():
+    device = get_device()
+    z, mask, lengths = _batch(device)
+    m = GCLoRAModule(64, rank=8, conv=False).to(device).eval()
+    assert {n for n, _ in m.named_parameters()} == {"lora_A.weight", "lora_B.weight"}
+    assert sum(p.numel() for p in GCLoRAModule(1024, conv=False).parameters()) == 16384
+    with torch.no_grad():
+        assert m(z, mask).abs().max().item() == 0.0
+        torch.nn.init.normal_(m.lora_B.weight, std=0.1)
+        torch.testing.assert_close(m(z), m.lora_B(m.lora_A(z)) * m.scaling)
+        batched = m(z, mask)
+        for i, t in enumerate(lengths):
+            torch.testing.assert_close(batched[i, :t], m(z[i : i + 1, :t])[0], atol=1e-5, rtol=0)
+            assert not batched[i, t:].any()
+
+
 def test_even_kernel_is_rejected():
     with pytest.raises(ValueError):
         GCLoRAModule(64, kernel_size=30)
