@@ -117,14 +117,16 @@ def test_the_convolution_switch_enters_the_fingerprint_only_when_off():
     from pipeline.common.tracking import run_record
 
     _, params = load_params("params-wavlm.yaml", ["configs/variants/gclora.yaml"])
-    assert run_record(params)["fingerprint"] == "a414bbcabd357e2a"  # as before the switch
+    assert run_record(params)["fingerprint"] != "a414bbcabd357e2a"  # the stem changed it
 
 
-def test_the_stem_switch_enters_the_fingerprint_only_when_on():
-    assert "gc_lora_stem" not in PECoPTConfig(method="gc_lora").fingerprint_dump()
-    on = PECoPTConfig(method="gc_lora", gc_lora_stem=True).fingerprint_dump()
-    assert on["gc_lora_stem"] is True
-    assert "gc_lora_stem" not in PECoPTConfig(gc_lora_stem=True).fingerprint_dump()
+def test_every_gc_lora_fingerprint_records_the_stem():
+    # the stem LoRA came with a new default, so no GC-LoRA run keeps a fingerprint from
+    # before it (a no-stem checkpoint must not resume as a stem run)
+    assert PECoPTConfig(method="gc_lora").fingerprint_dump()["gc_lora_stem"] is True
+    off = PECoPTConfig(method="gc_lora", gc_lora_stem=False).fingerprint_dump()
+    assert off["gc_lora_stem"] is False
+    assert "gc_lora_stem" not in PECoPTConfig().fingerprint_dump()  # full CoPT: unchanged
 
 
 def test_gclora_variant_spells_out_the_defaults():
@@ -134,6 +136,7 @@ def test_gclora_variant_spells_out_the_defaults():
     cfg = params.pretrain.pecopt
     assert params.run == "wavlm-large-gclora-si-ta-200h-v2"
     assert cfg.model_dump() == PECoPTConfig(method="gc_lora").model_dump()
+    assert cfg.gc_lora_stem
     assert (cfg.gc_lora_alpha, cfg.gc_lora_dropout, cfg.gc_lora_norm) == (128.0, 0.1, "masked_gn")
     assert "gc_lora_alpha" in params.training_config["pretrain"]["pecopt"]
 
@@ -147,6 +150,7 @@ def test_gclora_variant_spells_out_the_defaults():
         (("gclora-headonly",), "wavlm-large-gclora-si-ta-200h-u1500-v2-headonly"),
         (("gclora-ln",), "wavlm-large-gclora-si-ta-200h-u1500-v2-ln"),
         (("gclora-loraout",), "wavlm-large-gclora-si-ta-200h-v2-loraout"),
+        (("gclora-nostem",), "wavlm-large-gclora-si-ta-200h-v2-nostem"),
         (("smoke-1h", "gclora-smoke"), "wavlm-large-gclora-si-ta-1h-v2-smoke"),
     ],
 )
@@ -160,3 +164,5 @@ def test_gclora_pilot_and_control_variants(variants, name):
     # every variant also stands alone: it names its method, never a full-CoPT run
     _, alone = load_params("params-wavlm.yaml", paths[1:])
     assert alone.run == name
+    assert alone.pretrain.pecopt == params.pretrain.pecopt  # and the same method settings
+    assert params.pretrain.pecopt.gc_lora_stem is (variants != ("gclora-nostem",))
