@@ -19,6 +19,7 @@ from pipeline.eval.benchmark import require_complete_pretraining
 from pipeline.eval.slsb import (
     SlsbNotFound,
     loader_warnings,
+    require_adapters_loaded,
     require_pe_capable,
     require_version,
     slsb_command,
@@ -125,6 +126,10 @@ def _evaluate(
 
     with open(results_path) as f:
         summary = json.load(f)
+    try:  # a score of the base model must never rank a PE-CoPT checkpoint
+        require_adapters_loaded(ckpt_path, summary)
+    except SlsbNotFound as e:
+        raise SystemExit(f"ERROR: {e}") from e
 
     ok_entries = [r for r in summary.get("results", []) if r.get("status") == "ok"]
     if not ok_entries:

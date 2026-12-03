@@ -114,6 +114,27 @@ def require_pe_capable(upstream, version: str) -> None:
         )
 
 
+def require_adapters_loaded(upstream, summary: dict) -> None:
+    """For a PE-CoPT checkpoint, slsb's results must say it loaded these adapters: the loader
+    it records (upstream_loader) and the adapter file's sha256. Anything else means the scores
+    may be the frozen base model's, or another checkpoint's."""
+    import json
+
+    from pipeline.common.checkpoints import PECOPT_FILE
+
+    record_path = Path(upstream) / PECOPT_FILE
+    if not record_path.is_file():
+        return
+    record = json.loads(record_path.read_text())
+    expected = (f"pecopt:{record['method']}:v{record['format_version']}", record["sha256"])
+    found = (summary.get("upstream_loader"), summary.get("adapter_sha256"))
+    if found != expected:
+        raise SlsbNotFound(
+            f"slsb's results for {upstream} do not show its adapters were loaded: they record "
+            f"upstream_loader={found[0]!r}, adapter_sha256={found[1]!r}; expected {expected}."
+        )
+
+
 def loader_warnings(stderr: str) -> list[str]:
     """Lines where transformers says it ignored or freshly initialised weights while loading
     an upstream: on a checkpoint that should load exactly, a sign the scores are not its own."""

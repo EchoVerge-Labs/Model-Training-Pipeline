@@ -68,3 +68,25 @@ def test_ckpt_and_bench_refuse_a_pe_checkpoint_slsb_cannot_load(tmp_path):
     require_pe_capable("microsoft/wavlm-large", "0.5.0")
     stderr = "ok\nSome weights of X were not used when initializing Y: [a]\nfine\n"
     assert loader_warnings(stderr) == ["Some weights of X were not used when initializing Y: [a]"]
+
+
+def test_pe_results_must_show_the_adapters_were_loaded(tmp_path):
+    import pytest
+
+    from pipeline.eval.slsb import SlsbNotFound, require_adapters_loaded
+
+    ckpt = _checkpoint(tmp_path / "trained")
+    record = {"method": "gc_lora", "format_version": 1, "sha256": "ab12"}
+    (ckpt / PECOPT_FILE).write_text(json.dumps(record))
+    require_adapters_loaded(
+        ckpt, {"upstream_loader": "pecopt:gc_lora:v1", "adapter_sha256": "ab12"}
+    )
+    for summary in (
+        {},  # slsb < 0.5.1 records nothing: it scored the base model
+        {"upstream_loader": "stock", "adapter_sha256": None},
+        {"upstream_loader": "pecopt:gc_lora:v1", "adapter_sha256": "ffff"},  # other adapters
+    ):
+        with pytest.raises(SlsbNotFound, match="adapters were loaded"):
+            require_adapters_loaded(ckpt, summary)
+    plain = _checkpoint(tmp_path / "plain", pecopt=False, adapters=False)
+    require_adapters_loaded(plain, {})  # full CoPT and HF ids need no evidence

@@ -43,6 +43,7 @@ from pipeline.common.schema import Params, add_run_args, load_params, variants_a
 from pipeline.eval.slsb import (
     SlsbNotFound,
     log_results_script,
+    require_adapters_loaded,
     require_pe_capable,
     require_version,
     slsb_command,
@@ -395,6 +396,11 @@ def main(argv: list[str] | None = None) -> int:
         return rc
     metrics_path = copy_metrics(plan)
     print(f"Copied results -> {metrics_path}")
+    try:
+        require_adapters_loaded(plan.upstream, json.loads(metrics_path.read_text()))
+    except SlsbNotFound as e:
+        print(f"ERROR: {e} -- NOT logged to the leaderboard.", file=sys.stderr)
+        return 1
 
     # slsb exits 0 even when some tasks error -- a partial result must not become a row
     failed = failed_tasks(metrics_path)
