@@ -47,3 +47,52 @@ def test_each_pe_group_follows_its_own_schedule(tmp_path):
     assert group_lr(head, 1, cfg) == pytest.approx(5e-4)
     full = {"lr_mult": 10.0}
     assert group_lr(full, 1, cfg) == pytest.approx(cfg.peak_lr * 10.0)
+
+
+def test_resume_restores_the_adapters_and_their_optimizer_state(tmp_path, monkeypatch, capsys):
+    import json
+
+    import torch
+
+    from pipeline.common.checkpoints import STATE_FILE
+    from pipeline.common.tracking import RUN_FILE, run_record
+    from pipeline.models.registry import get_model_spec
+    from pipeline.training.masked_prediction import build_masked_model
+
+    monkeypatch.chdir(tmp_path)
+    base, shars, labels_path = _setup(tmp_path)
+    first = _gc_lora_params(tmp_path, base, shars, labels_path)
+    train(
+        first.model_copy(update={"pretrain": first.pretrain.model_copy(update={"max_updates": 4})})
+    )
+    ckpt = tmp_path / "out" / "checkpoint-4"
+    saved = load_file(ckpt / "gc_lora.safetensors")
+
+    # rebuilt the way a resume builds it: the trained adapters are back, bit for bit
+    cfg = first.pretrain
+    model, _, _ = build_masked_model(get_model_spec("wavlm"), cfg, 6, ckpt)
+    now = {k: v for k, v in model.backbone.state_dict().items() if ".gc_lora." in k}
+    assert now.keys() == saved.keys() and all(torch.equal(now[k], saved[k]) for k in saved)
+
+    # the old order (load, then inject) is refused instead of silently resetting them
+    from pipeline.training.masked_model import MaskedPredictionModel
+
+    plain = MaskedPredictionModel("wavlm", str(base), num_clusters=6)
+    with pytest.raises(RuntimeError, match="inject"):
+        plain.load_checkpoint(ckpt)
+
+    capsys.readouterr()
+    longer = first.model_copy(
+        update={
+            "run_name": first.model_copy(
+                update={"pretrain": first.pretrain.model_copy(update={"max_updates": 4})}
+            ).run
+        }
+    )
+    (tmp_path / "out" / RUN_FILE).write_text(json.dumps(run_record(longer)))
+    train(longer)
+    assert "Resuming from" in capsys.readouterr().out
+    final = load_file(tmp_path / "out" / "gc_lora.safetensors")
+    assert any(not torch.equal(final[k], saved[k]) for k in saved)  # kept training from there
+    state = torch.load(tmp_path / "out" / "checkpoint-6" / STATE_FILE, weights_only=True)
+    assert [g["start"] for g in state["optimizer"]["param_groups"]] == [2, 0]

@@ -34,4 +34,34 @@ def save_encoder(encoder, save_dir) -> dict | None:
     return module.save_pretrained(encoder, save_dir)
 
 
-__all__ = ["PECoPTConfig", "apply_pecopt", "save_encoder"]
+def load_encoder_state(encoder, ckpt_dir) -> dict | None:
+    """Load a checkpoint written by save_encoder into `encoder` (the same architecture, with
+    the same PE-CoPT modules injected, if any). Full CoPT: every weight, strictly. PE-CoPT:
+    the backbone file must hold exactly the encoder's own weights (every key but the
+    adapters'), then the adapters come from their own file (returns their record)."""
+    from pathlib import Path
+
+    from pipeline.common.checkpoints import PECOPT_FILE
+
+    config = getattr(encoder, "pecopt_config", None)
+    if config is None and (Path(ckpt_dir) / PECOPT_FILE).exists():
+        # its backbone file is the frozen base: loading only that would drop the trained
+        # adapters without a word (the old load-then-inject order)
+        raise RuntimeError(
+            f"{ckpt_dir} is a PE-CoPT checkpoint: inject its PE-CoPT modules before loading it"
+        )
+    loaded = type(encoder).from_pretrained(ckpt_dir).state_dict()
+    if config is None:
+        encoder.load_state_dict(loaded)
+        return None
+    module = importlib.import_module(_METHOD_MODULES[config.method])
+    missing, unexpected = encoder.load_state_dict(loaded, strict=False)
+    if unexpected or not all(module.is_adapter_key(k) for k in missing):
+        raise RuntimeError(
+            f"{ckpt_dir}: the backbone weights do not match the encoder (unexpected "
+            f"{unexpected[:3]}, missing {[k for k in missing if not module.is_adapter_key(k)][:3]})"
+        )
+    return module.load_adapters(encoder, ckpt_dir)
+
+
+__all__ = ["PECoPTConfig", "apply_pecopt", "load_encoder_state", "save_encoder"]

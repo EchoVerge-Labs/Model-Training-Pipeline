@@ -304,3 +304,56 @@ def save_pretrained(encoder, save_dir) -> dict:
     record["sha256"] = file_sha256(save_dir / ADAPTER_FILE)
     (save_dir / PECOPT_FILE).write_text(json.dumps(record, indent=2) + "\n")
     return record
+
+
+def _major_minor(version: str) -> str:
+    return ".".join(version.split(".")[:2])
+
+
+def load_adapters(encoder, ckpt_dir) -> dict:
+    """Restore a checkpoint's adapters into an encoder GC-LoRA was injected into, after
+    checking that the checkpoint's pecopt.json matches this run (method, format, patch,
+    settings, transformers major.minor) and that the adapter file is the one it records.
+    Every adapter tensor must be present, and nothing else. Returns the record."""
+    import transformers
+    from safetensors.torch import load_file
+
+    from pipeline.common.checkpoints import PECOPT_FILE
+
+    ckpt_dir = Path(ckpt_dir)
+    record = json.loads((ckpt_dir / PECOPT_FILE).read_text())
+    config = encoder.pecopt_config
+    expected = {
+        "format_version": FORMAT_VERSION,
+        "method": "gc_lora",
+        "encoder_class": type(encoder).__name__,
+        "patch": WAVLM_PATCH_ID,
+        "rank": config.gc_lora_rank,
+        "alpha": config.gc_lora_alpha,
+        "kernel_size": config.gc_lora_kernel_size,
+        "dropout": config.gc_lora_dropout,
+        "norm": config.gc_lora_norm,
+    }
+    differ = {k: (record.get(k), v) for k, v in expected.items() if record.get(k) != v}
+    if _major_minor(record.get("transformers", "")) != _major_minor(transformers.__version__):
+        differ["transformers"] = (record.get("transformers"), transformers.__version__)
+    if differ:
+        raise ValueError(f"{ckpt_dir / PECOPT_FILE} does not match this run: {differ}")
+    path = ckpt_dir / record["adapter_file"]
+    if file_sha256(path) != record["sha256"]:
+        raise ValueError(f"{path} is not the adapter file {PECOPT_FILE} records (sha256)")
+
+    tensors = load_file(path)
+    _, current = split_state_dict(encoder)
+    if tensors.keys() != current.keys():
+        raise ValueError(
+            f"{path} holds other adapters than this model: missing "
+            f"{sorted(current.keys() - tensors.keys())[:3]}, unexpected "
+            f"{sorted(tensors.keys() - current.keys())[:3]}"
+        )
+    encoder.load_state_dict(tensors, strict=False)
+    _, loaded = split_state_dict(encoder)
+    b_max = max(v.abs().max().item() for k, v in loaded.items() if k.endswith("lora_B.weight"))
+    if b_max != record["lora_b_abs_max"]:  # tripwire: what is in the model is what was saved
+        raise RuntimeError(f"adapters after loading {path} differ from the saved ones")
+    return record

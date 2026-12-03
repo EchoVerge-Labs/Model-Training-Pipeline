@@ -121,7 +121,11 @@ class MaskedPredictionModel(nn.Module):
         torch.save(self.final_proj.state_dict(), Path(save_dir) / HEAD_FILE)
 
     def load_checkpoint(self, ckpt_dir: str | Path):
-        """Restores backbone and head from a checkpoint written by save_pretrained."""
-        backbone = _backbone_class(self.model_type).from_pretrained(ckpt_dir)
-        self.backbone.load_state_dict(backbone.state_dict())
-        self.final_proj.load_state_dict(torch.load(Path(ckpt_dir) / HEAD_FILE, map_location="cpu"))
+        """Restores backbone and head from a checkpoint written by save_pretrained. A PE-CoPT
+        model (adapters already injected) gets its adapters from their own file."""
+        from pipeline.pecopt import load_encoder_state
+
+        load_encoder_state(self.backbone, ckpt_dir)
+        self.final_proj.load_state_dict(
+            torch.load(Path(ckpt_dir) / HEAD_FILE, map_location="cpu", weights_only=True)
+        )

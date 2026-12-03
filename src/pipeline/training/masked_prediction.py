@@ -59,6 +59,7 @@ from pipeline.common.checkpoints import (
     checkpoint_step,
     is_complete_checkpoint,
     latest_checkpoint,
+    load_training_state,
     prepare_curves,
     prune_checkpoints,
     save_checkpoint,
@@ -434,8 +435,14 @@ def train(
     optimizer = build_optimizer(raw_model, cfg)
     state = None
     if resume:
-        state = torch.load(resume[1] / STATE_FILE, map_location="cpu")
-        optimizer.load_state_dict(state["optimizer"])
+        state = load_training_state(resume[1], "cpu")
+        try:
+            optimizer.load_state_dict(state["optimizer"])
+        except ValueError as e:
+            raise RuntimeError(
+                f"cannot restore the optimizer from {resume[1]}: {e} -- do "
+                f"freeze_feature_encoder, pecopt or the model differ from when it was saved?"
+            ) from e
 
     # ── Data ──
     # Seed with the resume step so a resumed run doesn't replay the exact shard order
