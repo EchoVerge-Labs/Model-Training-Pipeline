@@ -1,0 +1,7 @@
+# GC-LoRA on top of smoke-1h.yaml (68 updates): a 20-update head warm-up instead of 500,
+# so the adapters train for the last 48 updates. Use after gclora.yaml and smoke-1h.yaml.
+tag: smoke
+pretrain:
+  pecopt:
+    method: gc_lora
+    head_warmup_updates: 20

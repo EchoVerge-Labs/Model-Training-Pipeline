@@ -37,6 +37,21 @@ def test_head_warmup_then_adapters_train(tmp_path, monkeypatch, capsys):
     assert all(b.any() for b in adapter_b("."))  # and the final save has them too
 
 
+def test_a_head_warmup_as_long_as_the_run_is_the_head_only_reference(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    base, shars, labels_path = _setup(tmp_path)
+    params = _gc_lora_params(tmp_path, base, shars, labels_path)
+    params.pretrain.pecopt.head_warmup_updates = 6  # the whole run: head only
+    train(params)
+    weights = load_file(tmp_path / "out" / "gc_lora.safetensors")
+    assert not any(v.any() for k, v in weights.items() if k.endswith("lora_B.weight"))
+
+    params.pretrain.output_dir = str(tmp_path / "refused")
+    params.pretrain.pecopt.head_warmup_updates = 5  # + warmup_updates 1: no adapter schedule
+    with pytest.raises(ValueError, match="leave the adapters no update"):
+        train(params)
+
+
 def test_each_pe_group_follows_its_own_schedule(tmp_path):
     base, shars, labels_path = _setup(tmp_path)
     cfg = _gc_lora_params(tmp_path, base, shars, labels_path).pretrain

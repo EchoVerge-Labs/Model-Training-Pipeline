@@ -1,0 +1,12 @@
+# GC-LoRA norm pilot: a per-frame LayerNorm over the r channels instead of the masked
+# GroupNorm, whose utterance-level statistics differ between SSL-masked training input and
+# clean evaluation input. The 1,500-update pilot block, at the default adapter LR.
+tag: ln
+pretrain:
+  max_updates: 1500             # pilot block: 500 head-only + 1,000 adapter updates
+  warmup_updates: 111           # the 7.4% warmup share of the 13,500-update runs
+  save_every_updates: 250
+  milestone_checkpoints: [750, 1000, 1500]   # not 500: B is still zero there
+  pecopt:
+    method: gc_lora
+    gc_lora_norm: ln

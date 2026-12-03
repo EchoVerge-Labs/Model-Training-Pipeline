@@ -264,13 +264,15 @@ def build_optimizer(raw_model, cfg) -> torch.optim.Optimizer:
     pretrain.peak_lr x head_lr_mult (lr_mult), both on the tri-stage schedule.
     PE-CoPT: each group has its own peak LR (pecopt.adapter_lr / pecopt.head_lr); the
     adapters' schedule starts after pecopt.head_warmup_updates (start) and they get
-    pecopt.adapter_weight_decay.
+    pecopt.adapter_weight_decay. A head warm-up as long as the run trains the head alone:
+    the head-only reference (the adapters keep B = 0).
     """
     encoder = [p for p in raw_model.backbone.parameters() if p.requires_grad]
     head = list(raw_model.final_proj.parameters())
     pe = cfg.pecopt
     if pe.is_parameter_efficient:
-        if pe.head_warmup_updates + cfg.warmup_updates >= cfg.max_updates:
+        head_only = pe.head_warmup_updates >= cfg.max_updates
+        if not head_only and pe.head_warmup_updates + cfg.warmup_updates >= cfg.max_updates:
             raise ValueError(
                 f"pecopt.head_warmup_updates ({pe.head_warmup_updates}) + warmup_updates "
                 f"({cfg.warmup_updates}) leave the adapters no update past their warmup in "

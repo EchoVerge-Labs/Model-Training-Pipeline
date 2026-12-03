@@ -1,0 +1,13 @@
+# GC-LoRA adapter LR pilot at 6e-5: a 1,500-update block (500 head warm-up updates, then
+# 1,000 adapter updates on their own tri-stage schedule). Use with gclora.yaml; pick the
+# highest LR with a smooth loss, a bounded adapter_delta_ratio and the best masked accuracy
+# above the head-only reference (gclora-headonly.yaml).
+tag: lr6e-5
+pretrain:
+  max_updates: 1500             # pilot block: 500 head-only + 1,000 adapter updates
+  warmup_updates: 111           # the 7.4% warmup share of the 13,500-update runs
+  save_every_updates: 250
+  milestone_checkpoints: [750, 1000, 1500]   # not 500: B is still zero there
+  pecopt:
+    method: gc_lora
+    adapter_lr: 6e-5

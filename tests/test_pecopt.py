@@ -129,3 +129,27 @@ def test_gclora_variant_spells_out_the_defaults():
     assert cfg.model_dump() == PECoPTConfig(method="gc_lora").model_dump()
     assert (cfg.gc_lora_alpha, cfg.gc_lora_dropout, cfg.gc_lora_norm) == (128.0, 0.1, "masked_gn")
     assert "gc_lora_alpha" in params.training_config["pretrain"]["pecopt"]
+
+
+@pytest.mark.parametrize(
+    ("variants", "name"),
+    [
+        (("gclora-lr3e-5",), "wavlm-large-gclora-si-ta-200h-u1500-v2-lr3e-5"),
+        (("gclora-lr6e-5",), "wavlm-large-gclora-si-ta-200h-u1500-v2-lr6e-5"),
+        (("gclora-lr1.2e-4",), "wavlm-large-gclora-si-ta-200h-u1500-v2-lr1.2e-4"),
+        (("gclora-headonly",), "wavlm-large-gclora-si-ta-200h-u1500-v2-headonly"),
+        (("gclora-ln",), "wavlm-large-gclora-si-ta-200h-u1500-v2-ln"),
+        (("gclora-loraout",), "wavlm-large-gclora-si-ta-200h-v2-loraout"),
+        (("smoke-1h", "gclora-smoke"), "wavlm-large-gclora-si-ta-1h-v2-smoke"),
+    ],
+)
+def test_gclora_pilot_and_control_variants(variants, name):
+    from pipeline.common.schema import load_params
+
+    paths = [f"configs/variants/{v}.yaml" for v in ("gclora", *variants)]
+    _, params = load_params("params-wavlm.yaml", paths)
+    assert params.run == name
+    assert params.pretrain.pecopt.method == "gc_lora"
+    # every variant also stands alone: it names its method, never a full-CoPT run
+    _, alone = load_params("params-wavlm.yaml", paths[1:])
+    assert alone.run == name

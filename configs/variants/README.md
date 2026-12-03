@@ -9,7 +9,13 @@ resulting run name with `make name MODEL=<key> VARIANT=...`.
 |---|---|---|
 | `cnn.yaml` | the CNN feature encoder trains | `-cnn` |
 | `homog.yaml` | language-homogeneous updates | `-homog` |
-| `adapter.yaml` / `lora.yaml` / `gclora.yaml` | PE-CoPT method (templates, not implemented yet) | method slot |
+| `adapter.yaml` / `lora.yaml` | PE-CoPT method (templates, not implemented yet) | method slot |
+| `gclora.yaml` | PE-CoPT with GC-LoRA on every attention output projection | method slot |
+| `gclora-lr3e-5.yaml` / `-lr6e-5` / `-lr1.2e-4` | GC-LoRA adapter LR pilots, 1,500 updates (500 head-only) | `-u1500`, `-lr…` |
+| `gclora-headonly.yaml` | pilot block with the head alone (adapters stay at zero): the floor | `-u1500`, `-headonly` |
+| `gclora-ln.yaml` | pilot block with a per-frame LayerNorm in GC-LoRA | `-u1500`, `-ln` |
+| `gclora-loraout.yaml` | LoRA-Output control: GC-LoRA without the gated convolution | `-loraout` |
+| `gclora-smoke.yaml` | after `smoke-1h.yaml`: a 20-update head warm-up | `-smoke` |
 | `smoke-1h.yaml` | 1 h selection, 30 passes (68 updates), ER-only benchmark | `-si-ta-1h-smoke` |
 
 A variant may change any setting, but one the name does not show (anything other than

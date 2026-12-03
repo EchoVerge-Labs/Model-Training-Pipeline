@@ -1,0 +1,9 @@
+# LoRA-Output control for GC-LoRA: the same A -> B branch on the attention output
+# projection's input, without the gated convolution (393,216 params on WavLM-Large instead
+# of 404,160). Same LR and schedule as the main GC-LoRA run; tells whether the convolution,
+# not any W_o adaptation, carries a gain.
+tag: loraout
+pretrain:
+  pecopt:
+    method: gc_lora
+    gc_lora_conv: false
