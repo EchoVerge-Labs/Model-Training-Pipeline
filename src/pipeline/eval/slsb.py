@@ -84,6 +84,9 @@ def require_version(expected: str, command: list[str] | None = None) -> str:
 # loads a PE checkpoint with plain from_pretrained -- the frozen base model -- and would score
 # that under the PE run's name.
 PE_CAPABLE_SLSB = "0.5.1"
+# The first slsb that also rebuilds a GC-LoRA checkpoint's CNN stem LoRA ("stem": true); 0.5.1
+# refuses such a checkpoint (unexpected tensors).
+STEM_CAPABLE_SLSB = "0.5.2"
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -107,6 +110,11 @@ def require_pe_capable(upstream, version: str) -> None:
             f"(it would score the frozen base model). It needs slsb >= {PE_CAPABLE_SLSB}."
         )
     record = json.loads(record_path.read_text())
+    if record.get("stem") and _version_tuple(version) < _version_tuple(STEM_CAPABLE_SLSB):
+        raise SlsbNotFound(
+            f"{upstream} has a CNN stem LoRA, which slsb {version} cannot load. It needs slsb "
+            f">= {STEM_CAPABLE_SLSB}."
+        )
     if not record.get("lora_b_abs_max"):
         raise SlsbNotFound(
             f"{upstream}: its adapters never trained (B is still zero: a head-only warm-up), so "
