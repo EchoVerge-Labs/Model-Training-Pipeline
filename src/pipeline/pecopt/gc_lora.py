@@ -24,6 +24,13 @@ mask it computes what the official module computes.
 
 With conv=False (pecopt.gc_lora_conv: false) the convolution is not built and the branch is
 (alpha / r) * B A z: the LoRA-Output control.
+
+Stem (pecopt.gc_lora_stem: true): the official recipes also put plain LoRA on Whisper's conv
+stem (`LoRAConv` on conv1/conv2, peft.py L33-60, used in modeling_whisper.py L1421-1435;
+inside the paper's 447k parameters). Here the stem is WavLM's CNN feature encoder: each of
+its 7 convs runs with W + (alpha / r) * (B A).view(W.shape) instead of W (A: r x in*k,
+B: out x r, B starts at zero, no dropout, as there). W itself stays frozen; the stem adds
+94,288 parameters to WavLM-Large.
 """
 
 import functools
@@ -46,7 +53,10 @@ WAVLM_PATCH_ID = "wavlm-mha-identity-out-proj-v1"
 # copied attention could differ from the real one, or not be called at all, without an error;
 # requirements.txt pins it, and inject_into_model refuses to patch under any other.
 PATCHED_TRANSFORMERS = "5.17"
-# Where the branch sits in each attention module (state_dict: ...attention.gc_lora.*).
+# Names the stem patch (each CNN conv's weight + its LoRA delta); recorded in pecopt.json.
+WAVLM_STEM_PATCH_ID = "wavlm-cnn-conv-weight-lora-v1"
+# Where the branch sits in each attention module (state_dict: ...attention.gc_lora.*), and
+# the stem LoRA in each CNN conv (...feature_extractor.conv_layers.N.conv.gc_lora.*).
 ADAPTER_ATTR = "gc_lora"
 # The adapters' weights in a checkpoint, next to the (clean, base) backbone weights.
 ADAPTER_FILE = "gc_lora.safetensors"
@@ -156,6 +166,39 @@ class GCLoRAModule(nn.Module):
         return out
 
 
+class StemLoRAConv(nn.Module):
+    """Plain LoRA on a frozen Conv1d's weight, as the official `LoRAConv`: the conv runs with
+    W + scaling * (B A).view(W.shape). delta() is that second term (exactly zero at init)."""
+
+    def __init__(self, conv: nn.Conv1d, rank: int = 8, alpha: float = 128.0):
+        super().__init__()
+        out_dim, in_per_group, kernel = conv.weight.shape
+        self.rank, self.weight_shape = rank, tuple(conv.weight.shape)
+        self.scaling = alpha / rank
+        self.lora_A = nn.Parameter(conv.weight.new_zeros(rank, in_per_group * kernel))
+        self.lora_B = nn.Parameter(conv.weight.new_zeros(out_dim, rank))
+        self.reset_parameters()
+
+    def reset_parameters(self) -> None:
+        nn.init.kaiming_uniform_(self.lora_A, a=math.sqrt(5))
+        nn.init.zeros_(self.lora_B)
+
+    def delta(self) -> torch.Tensor:
+        return (self.lora_B @ self.lora_A).view(self.weight_shape) * self.scaling
+
+
+def _conv_with_stem_lora(self, hidden_states):
+    """nn.Conv1d.forward with the weight plus its stem LoRA delta (official LoRAConv)."""
+    return self._conv_forward(
+        hidden_states, self.weight + getattr(self, ADAPTER_ATTR).delta(), self.bias
+    )
+
+
+def stem_modules(model) -> dict[str, StemLoRAConv]:
+    """name -> StemLoRAConv for every CNN conv that has one, in layer order."""
+    return {n: m for n, m in model.named_modules() if isinstance(m, StemLoRAConv)}
+
+
 def gc_lora_module(config, dim: int) -> GCLoRAModule:
     """A GCLoRAModule for a dim -> dim projection with the run's pecopt settings."""
     return GCLoRAModule(
@@ -236,14 +279,19 @@ def find_encoder(model) -> nn.Module:
 
 
 def adapter_modules(model) -> dict[str, GCLoRAModule]:
-    """name -> GCLoRAModule for every injected branch, in layer order."""
+    """name -> GCLoRAModule for every injected attention branch, in layer order (the stem
+    LoRAs are stem_modules)."""
     return {n: m for n, m in model.named_modules() if isinstance(m, GCLoRAModule)}
 
 
 def inject_into_model(model, config) -> int:
-    """Adds a GC-LoRA branch to the attention output projection of every encoder layer and
-    freezes the encoder, so only the branches (and whatever sits outside the encoder, such as
-    a masked-prediction head) train. Returns the number of layers patched.
+    """Adds a GC-LoRA branch to the attention output projection of every encoder layer (and,
+    with gc_lora_stem, a LoRA to every CNN conv) and freezes the encoder, so only these (and
+    whatever sits outside the encoder, such as a masked-prediction head) train. Returns the
+    number of transformer layers patched.
+
+    A later feature_extractor._freeze_parameters() would freeze the stem LoRAs too: freeze
+    the CNN before injecting, not after.
 
     Call it after from_pretrained (so HF's weight init never touches the zero B) and before
     the optimizer is built and any checkpoint's adapter weights are loaded."""
@@ -261,7 +309,7 @@ def inject_into_model(model, config) -> int:
         raise NotImplementedError(
             f"GC-LoRA is implemented for WavLM only so far, not {type(encoder).__name__}"
         )
-    if adapter_modules(encoder):
+    if adapter_modules(encoder) or stem_modules(encoder):
         raise RuntimeError("GC-LoRA is already injected into this model")
     encoder.requires_grad_(False)
     encoder.pecopt_config = config  # what save_pretrained records in pecopt.json
@@ -275,11 +323,22 @@ def inject_into_model(model, config) -> int:
                 _wavlm_self_attention_with_gc_lora, attention
             )
             count += 1
+    if getattr(config, "gc_lora_stem", False):
+        for layer in encoder.feature_extractor.conv_layers:
+            conv = layer.conv
+            stem = StemLoRAConv(conv, config.gc_lora_rank, config.gc_lora_alpha)
+            setattr(conv, ADAPTER_ATTR, stem.to(conv.weight.device))
+            conv.forward = types.MethodType(_conv_with_stem_lora, conv)
     return count
 
 
 def is_adapter_key(key: str) -> bool:
     return f".{ADAPTER_ATTR}." in key
+
+
+def is_lora_b(key: str) -> bool:
+    """An up-projection B (zero at init): the branches' lora_B.weight, the stem's lora_B."""
+    return key.endswith(("lora_B.weight", "lora_B"))
 
 
 def split_state_dict(encoder) -> tuple[dict, dict]:
@@ -304,10 +363,8 @@ def adapter_record(encoder, config) -> dict:
     import transformers
 
     _, adapters = split_state_dict(encoder)
-    b_max = max(
-        (v.abs().max().item() for k, v in adapters.items() if k.endswith("lora_B.weight")),
-        default=0.0,
-    )
+    b_max = max((v.abs().max().item() for k, v in adapters.items() if is_lora_b(k)), default=0.0)
+    stem = bool(getattr(config, "gc_lora_stem", False))
     return {
         "format_version": FORMAT_VERSION,
         "method": "gc_lora",
@@ -322,6 +379,12 @@ def adapter_record(encoder, config) -> dict:
         "dropout": config.gc_lora_dropout,
         "norm": config.gc_lora_norm,
         "conv": config.gc_lora_conv,
+        "stem": stem,
+        **(
+            {"stem_patch": WAVLM_STEM_PATCH_ID, "stem_layers": len(stem_modules(encoder))}
+            if stem
+            else {}
+        ),
         "adapter_file": ADAPTER_FILE,
         "adapter_params": sum(v.numel() for v in adapters.values()),
         "lora_b_abs_max": b_max,  # 0.0: the adapters never trained (head warm-up only)
@@ -379,8 +442,10 @@ def load_adapters(encoder, ckpt_dir) -> dict:
         "dropout": config.gc_lora_dropout,
         "norm": config.gc_lora_norm,
         "conv": config.gc_lora_conv,
+        "stem": bool(getattr(config, "gc_lora_stem", False)),
     }
-    found = {**record, "conv": record.get("conv", True)}  # records before the switch: conv
+    # records from before each switch: conv on, no stem
+    found = {**record, "conv": record.get("conv", True), "stem": record.get("stem", False)}
     differ = {k: (found.get(k), v) for k, v in expected.items() if found.get(k) != v}
     if _major_minor(record.get("transformers", "")) != _major_minor(transformers.__version__):
         differ["transformers"] = (record.get("transformers"), transformers.__version__)
@@ -400,7 +465,7 @@ def load_adapters(encoder, ckpt_dir) -> dict:
         )
     encoder.load_state_dict(tensors, strict=False)
     _, loaded = split_state_dict(encoder)
-    b_max = max(v.abs().max().item() for k, v in loaded.items() if k.endswith("lora_B.weight"))
+    b_max = max(v.abs().max().item() for k, v in loaded.items() if is_lora_b(k))
     if b_max != record["lora_b_abs_max"]:  # tripwire: what is in the model is what was saved
         raise RuntimeError(f"adapters after loading {path} differ from the saved ones")
     return record
@@ -411,9 +476,23 @@ def adapter_health(encoder, per_layer: bool = False) -> dict[str, float]:
     relative to W_o z's (adapter_delta_ratio) and the depthwise conv output's utterance-level
     standard deviation (gc_lora_conv_std, the scale its GroupNorm removes). per_layer adds
     each layer's adapter_delta_ratio as adapter_delta_ratio/layer_NN (after a forward that
-    ran every layer: in training mode LayerDrop skips some, which keep an older value)."""
+    ran every layer: in training mode LayerDrop skips some, which keep an older value).
+    With a stem LoRA: stem_delta_ratio, ||scaling B A|| / ||W|| averaged over the CNN convs,
+    and stem_delta_ratio/conv_N for each (from the weights; no forward needed)."""
     branches = list(adapter_modules(encoder).values())
     out = {}
+    stems = list(stem_modules(encoder).items())
+    if stems:
+        with torch.no_grad():
+            ratios = []
+            for i, (name, stem) in enumerate(stems):
+                weight = encoder.get_submodule(name.rsplit(".", 1)[0]).weight
+                ratio = (
+                    stem.delta().float().norm() / weight.float().norm().clamp_min(1e-12)
+                ).item()
+                out[f"stem_delta_ratio/conv_{i}"] = ratio
+                ratios.append(ratio)
+            out["stem_delta_ratio"] = sum(ratios) / len(ratios)
     if per_layer:
         for i, b in enumerate(branches):
             if getattr(b, "last_delta_ratio", None) is not None:

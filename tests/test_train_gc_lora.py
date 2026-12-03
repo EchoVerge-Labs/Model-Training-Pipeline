@@ -144,3 +144,23 @@ def test_pe_runs_log_their_settings_and_adapter_health(tmp_path):
     assert metrics["train/gc_lora_conv_std"] > 0 and metrics["train/gc_lora_conv_std_unmasked"] > 0
     assert [metrics[f"train/delta_ratio_unmasked/layer_{i:02d}"] for i in (0, 1)] == [0.0, 0.0]
     assert model.training  # put back in training mode
+
+
+def test_the_stem_loras_train_after_the_head_warmup(tmp_path, monkeypatch):
+    # the trainer freezes the CNN (freeze_feature_encoder: true) before injecting, so the
+    # stem LoRAs inside it stay trainable and follow the adapters' schedule
+    monkeypatch.chdir(tmp_path)
+    base, shars, labels_path = _setup(tmp_path)
+    params = _gc_lora_params(tmp_path, base, shars, labels_path)
+    params.pretrain.pecopt = params.pretrain.pecopt.model_copy(update={"gc_lora_stem": True})
+    assert params.pretrain.freeze_feature_encoder
+    train(params)
+
+    def stem_b(folder):
+        weights = load_file(tmp_path / "out" / folder / "gc_lora.safetensors")
+        bs = [v for k, v in weights.items() if k.endswith("conv.gc_lora.lora_B")]
+        assert bs
+        return bs
+
+    assert all(not b.any() for b in stem_b("checkpoint-2"))  # head warm-up: untouched
+    assert all(b.any() for b in stem_b("."))

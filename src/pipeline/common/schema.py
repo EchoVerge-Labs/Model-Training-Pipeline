@@ -237,7 +237,8 @@ class PretrainConfig(BaseModel):
             # be named "-cnn" while its CNN never trains.
             raise ValueError(
                 f"pecopt.method {self.pecopt.method} trains only its adapters, so the CNN "
-                "stays frozen: drop configs/variants/cnn.yaml (freeze_feature_encoder: false)"
+                "stays frozen: drop configs/variants/cnn.yaml (freeze_feature_encoder: false); "
+                "pecopt.gc_lora_stem: true adapts the CNN with LoRA instead"
             )
         lo, hi = self.min_gumbel_temperature, self.max_gumbel_temperature
         if lo is not None and hi is not None and lo > hi:

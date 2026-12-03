@@ -84,6 +84,7 @@ from pipeline.models.registry import (
     get_model_spec,
 )
 from pipeline.pecopt import adapter_health, apply_pecopt
+from pipeline.pecopt.gc_lora import is_adapter_key
 from pipeline.training.language_batching import (
     LanguageBatchSource,
     LanguageSchedule,
@@ -223,8 +224,9 @@ def resume_point(
 
 
 def build_masked_model(spec, cfg, num_clusters: int, resume_dir: Path | None = None):
-    """The model a run trains: base encoder + new head, then the PE-CoPT method (if any),
-    then a resumed checkpoint's weights (if any), then the CNN switch.
+    """The model a run trains: base encoder + new head, then the CNN switch, then the
+    PE-CoPT method (if any), then a resumed checkpoint's weights (if any). The CNN is frozen
+    before PE-CoPT injects anything, so freezing it cannot freeze a stem adapter inside it.
     Returns (model, the regularisation it really has, number of layers PE-CoPT injected into).
 
     The PE-CoPT modules are injected before the checkpoint is loaded, so a resumed run
@@ -239,6 +241,11 @@ def build_masked_model(spec, cfg, num_clusters: int, resume_dir: Path | None = N
     # What the model really has, checked against the params file; logged by the caller.
     loaded_regularization = check_loaded(model.config, regularization(cfg, "masked_prediction"))
 
+    # Full CoPT trains the CNN feature encoder too; pretrain.freeze_feature_encoder: true
+    # freezes it (transformer-only). Same switch for every model.
+    if cfg.freeze_feature_encoder:
+        model.freeze_feature_encoder()
+
     # Training method: full_copt (the default) changes nothing.
     injected = apply_pecopt(model, cfg.pecopt)
     if cfg.pecopt.is_parameter_efficient and injected != model.config.num_hidden_layers:
@@ -246,13 +253,16 @@ def build_masked_model(spec, cfg, num_clusters: int, resume_dir: Path | None = N
             f"{cfg.pecopt.method} was injected into {injected} layers, but the encoder has "
             f"{model.config.num_hidden_layers}"
         )
+    if cfg.pecopt.is_parameter_efficient:
+        frozen = [
+            n
+            for n, p in model.backbone.named_parameters()
+            if is_adapter_key(n) and not p.requires_grad
+        ]
+        if frozen:
+            raise RuntimeError(f"PE-CoPT adapters are frozen and would never train: {frozen[:3]}")
     if resume_dir is not None:
         model.load_checkpoint(resume_dir)
-
-    # Full CoPT trains the CNN feature encoder too; pretrain.freeze_feature_encoder: true
-    # freezes it (transformer-only). Same switch for every model.
-    if cfg.freeze_feature_encoder:
-        model.freeze_feature_encoder()
     return model, loaded_regularization, injected
 
 

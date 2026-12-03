@@ -120,6 +120,13 @@ def test_the_convolution_switch_enters_the_fingerprint_only_when_off():
     assert run_record(params)["fingerprint"] == "a414bbcabd357e2a"  # as before the switch
 
 
+def test_the_stem_switch_enters_the_fingerprint_only_when_on():
+    assert "gc_lora_stem" not in PECoPTConfig(method="gc_lora").fingerprint_dump()
+    on = PECoPTConfig(method="gc_lora", gc_lora_stem=True).fingerprint_dump()
+    assert on["gc_lora_stem"] is True
+    assert "gc_lora_stem" not in PECoPTConfig(gc_lora_stem=True).fingerprint_dump()
+
+
 def test_gclora_variant_spells_out_the_defaults():
     from pipeline.common.schema import load_params
 

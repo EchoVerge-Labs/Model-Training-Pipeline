@@ -52,6 +52,7 @@ def load_encoder(path: str, device):
         gc_lora_dropout=record["dropout"],
         gc_lora_norm=record["norm"],
         gc_lora_conv=record.get("conv", True),
+        gc_lora_stem=record.get("stem", False),
     )
     encoder = AutoModel.from_pretrained(path)
     inject_into_model(encoder, config)
