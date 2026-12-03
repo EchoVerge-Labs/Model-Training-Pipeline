@@ -47,6 +47,17 @@ class PECoPTConfig(BaseModel):
     gc_lora_dropout: float = Field(default=0.1, ge=0, lt=1)
     gc_lora_norm: GCLoRANorm = "masked_gn"
 
+    # Optimisation of a PE-CoPT run (used by the methods listed in FIELDS_ADDED_AFTER_V2).
+    # The adapters and the new head get their own peak LRs instead of pretrain.peak_lr x
+    # head_lr_mult: the adapters start from zero output and the head from random weights.
+    adapter_lr: float = Field(default=6e-5, gt=0)
+    head_lr: float = Field(default=5e-4, gt=0)
+    # The head trains alone for this many updates first (the adapters' gradients are dropped,
+    # so AdamW leaves them and their moments untouched); then the adapters' own tri-stage
+    # schedule starts, over the remaining updates.
+    head_warmup_updates: int = Field(default=500, ge=0)
+    adapter_weight_decay: float = Field(default=0.0, ge=0)
+
     # Fields added after pipeline v2, each with the methods that use it. A run's fingerprint
     # (run.json) leaves a field out unless the run's method uses it, so adding one never
     # changes the fingerprint of an existing run and never strands its checkpoints.
@@ -54,6 +65,10 @@ class PECoPTConfig(BaseModel):
         "gc_lora_alpha": ("gc_lora",),
         "gc_lora_dropout": ("gc_lora",),
         "gc_lora_norm": ("gc_lora",),
+        "adapter_lr": ("gc_lora",),
+        "head_lr": ("gc_lora",),
+        "head_warmup_updates": ("gc_lora",),
+        "adapter_weight_decay": ("gc_lora",),
     }
 
     @field_validator("gc_lora_kernel_size")

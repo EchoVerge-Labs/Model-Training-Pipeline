@@ -250,6 +250,73 @@ def build_masked_model(spec, cfg, num_clusters: int, resume_dir: Path | None = N
     return model, loaded_regularization, injected
 
 
+def build_optimizer(raw_model, cfg) -> torch.optim.Optimizer:
+    """AdamW over exactly the trainable parameters, in two groups: the encoder (or, in a
+    PE-CoPT run, its injected adapters) and the masked-prediction head.
+
+    Full CoPT: the head starts random while the encoder is pretrained, so the head gets
+    pretrain.peak_lr x head_lr_mult (lr_mult), both on the tri-stage schedule.
+    PE-CoPT: each group has its own peak LR (pecopt.adapter_lr / pecopt.head_lr); the
+    adapters' schedule starts after pecopt.head_warmup_updates (start) and they get
+    pecopt.adapter_weight_decay.
+    """
+    encoder = [p for p in raw_model.backbone.parameters() if p.requires_grad]
+    head = list(raw_model.final_proj.parameters())
+    pe = cfg.pecopt
+    if pe.is_parameter_efficient:
+        if pe.head_warmup_updates + cfg.warmup_updates >= cfg.max_updates:
+            raise ValueError(
+                f"pecopt.head_warmup_updates ({pe.head_warmup_updates}) + warmup_updates "
+                f"({cfg.warmup_updates}) leave the adapters no update past their warmup in "
+                f"max_updates={cfg.max_updates}"
+            )
+        groups = [
+            {
+                "params": encoder,
+                "lr_mult": 1.0,
+                "peak_lr": pe.adapter_lr,
+                "start": pe.head_warmup_updates,
+                "weight_decay": pe.adapter_weight_decay,
+            },
+            {"params": head, "lr_mult": 1.0, "peak_lr": pe.head_lr, "start": 0},
+        ]
+    else:
+        groups = [
+            {"params": encoder, "lr_mult": 1.0},
+            {"params": head, "lr_mult": cfg.head_lr_mult},
+        ]
+    optimizer = torch.optim.AdamW(
+        groups,
+        lr=cfg.peak_lr,
+        betas=tuple(cfg.adam_betas),
+        eps=cfg.adam_eps,
+        weight_decay=cfg.weight_decay,
+    )
+    in_optimizer = {id(p) for g in optimizer.param_groups for p in g["params"]}
+    trainable = {id(p) for p in raw_model.parameters() if p.requires_grad}
+    if in_optimizer != trainable:
+        raise RuntimeError(
+            f"the optimizer holds {len(in_optimizer)} tensors but {len(trainable)} are trainable"
+        )
+    return optimizer
+
+
+def group_lr(group: dict, step: int, cfg) -> float:
+    """A parameter group's LR at `step`: the run's tri-stage schedule x lr_mult, or for a
+    group with its own peak_lr, that schedule shifted to begin at the group's start."""
+    if "peak_lr" not in group:
+        lr = get_tri_stage_lr(
+            step, cfg.peak_lr, cfg.warmup_updates, cfg.hold_ratio, cfg.max_updates
+        )
+        return lr * group["lr_mult"]
+    start = group["start"]
+    if step < start:
+        return 0.0
+    return get_tri_stage_lr(
+        step - start, group["peak_lr"], cfg.warmup_updates, cfg.hold_ratio, cfg.max_updates - start
+    )
+
+
 def train(
     params: Params,
     config_path: str = "params-mhubert147.yaml",
@@ -359,21 +426,7 @@ def train(
         print(f"Waveform normalisation (do_normalize): {normalize}")
 
     # ── Optimizer ──
-    # The head starts random (the checkpoint has none) while the encoder is
-    # already pretrained, so the head gets a larger LR (lr_mult).
-    optimizer = torch.optim.AdamW(
-        [
-            {
-                "params": [p for p in raw_model.backbone.parameters() if p.requires_grad],
-                "lr_mult": 1.0,
-            },
-            {"params": list(raw_model.final_proj.parameters()), "lr_mult": cfg.head_lr_mult},
-        ],
-        lr=cfg.peak_lr,
-        betas=tuple(cfg.adam_betas),
-        eps=cfg.adam_eps,
-        weight_decay=cfg.weight_decay,
-    )
+    optimizer = build_optimizer(raw_model, cfg)
     state = None
     if resume:
         state = torch.load(resume[1] / STATE_FILE, map_location="cpu")
@@ -591,6 +644,12 @@ def train(
         if homogeneous:
             tracker.end_update(update_language)
 
+        # PE-CoPT head warm-up: only the head steps, the adapters keep their init (and their
+        # AdamW state stays empty). After DDP's all-reduce, so every rank drops the same grads.
+        if global_step < cfg.pecopt.head_warmup_updates and cfg.pecopt.is_parameter_efficient:
+            for p in optimizer.param_groups[0]["params"]:
+                p.grad = None
+
         # Gradient clipping
         if cfg.max_grad_norm > 0:
             grad_norm = torch.nn.utils.clip_grad_norm_(
@@ -601,16 +660,10 @@ def train(
         else:
             accum_grad_norm += 0.0
 
-        # LR schedule
-        lr = get_tri_stage_lr(
-            global_step,
-            cfg.peak_lr,
-            cfg.warmup_updates,
-            cfg.hold_ratio,
-            cfg.max_updates,
-        )
+        # LR schedule (logged: the first group's, the encoder's or the adapters')
         for param_group in optimizer.param_groups:
-            param_group["lr"] = lr * param_group["lr_mult"]
+            param_group["lr"] = group_lr(param_group, global_step, cfg)
+        lr = optimizer.param_groups[0]["lr"]
 
         # Optimizer step
         optimizer.step()
