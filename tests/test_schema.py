@@ -194,3 +194,13 @@ def test_model_files_hold_no_data_sections():
         with open(path) as f:
             text = f.read()
         assert "\nselect:" not in text and "\nshard:" not in text, path
+
+
+def test_a_pe_run_cannot_claim_a_trainable_cnn():
+    base = Params.from_yaml("params-wavlm.yaml").pretrain.model_dump()
+    from pipeline.common.schema import PretrainConfig
+
+    gc = {**base["pecopt"], "method": "gc_lora"}
+    with pytest.raises(ValueError, match="CNN stays frozen"):
+        PretrainConfig(**{**base, "pecopt": gc, "freeze_feature_encoder": False})
+    PretrainConfig(**{**base, "pecopt": gc, "freeze_feature_encoder": True})
