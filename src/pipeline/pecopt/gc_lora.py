@@ -42,6 +42,10 @@ from torch.nn import functional as F
 FORMAT_VERSION = 1
 # Names the attention patch below; recorded in pecopt.json so a loader can refuse another one.
 WAVLM_PATCH_ID = "wavlm-mha-identity-out-proj-v1"
+# The transformers release whose WavLMAttention code the patch copies. Under another one the
+# copied attention could differ from the real one, or not be called at all, without an error;
+# requirements.txt pins it, and inject_into_model refuses to patch under any other.
+PATCHED_TRANSFORMERS = "5.17"
 # Where the branch sits in each attention module (state_dict: ...attention.gc_lora.*).
 ADAPTER_ATTR = "gc_lora"
 # The adapters' weights in a checkpoint, next to the (clean, base) backbone weights.
@@ -243,8 +247,15 @@ def inject_into_model(model, config) -> int:
 
     Call it after from_pretrained (so HF's weight init never touches the zero B) and before
     the optimizer is built and any checkpoint's adapter weights are loaded."""
+    import transformers
     from transformers.models.wavlm.modeling_wavlm import WavLMAttention, WavLMModel
 
+    if _major_minor(transformers.__version__) != PATCHED_TRANSFORMERS:
+        raise RuntimeError(
+            f"GC-LoRA's WavLM attention patch copies transformers {PATCHED_TRANSFORMERS}.x, but "
+            f"{transformers.__version__} is installed: reinstall the pinned requirements "
+            f"(pip install -e .)"
+        )
     encoder = find_encoder(model)
     if not isinstance(encoder, WavLMModel):
         raise NotImplementedError(

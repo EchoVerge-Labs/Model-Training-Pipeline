@@ -116,3 +116,28 @@ def test_injection_into_wavlm_is_exact_at_init_and_trains_only_the_branches(stab
     assert all(
         p.grad is not None and p.grad.abs().max() > 0 for m in branches for p in m.parameters()
     )
+
+
+def test_the_patch_refuses_another_transformers_version(monkeypatch):
+    import transformers
+    from transformers import WavLMConfig, WavLMModel
+
+    from pipeline.pecopt import PECoPTConfig
+    from pipeline.pecopt.gc_lora import inject_into_model
+
+    model = WavLMModel(
+        WavLMConfig(
+            hidden_size=64,
+            num_hidden_layers=1,
+            num_attention_heads=4,
+            intermediate_size=128,
+            conv_dim=(32,),
+            conv_stride=(5,),
+            conv_kernel=(10,),
+            num_conv_pos_embeddings=16,
+            num_conv_pos_embedding_groups=4,
+        )
+    )
+    monkeypatch.setattr(transformers, "__version__", "5.22.1")
+    with pytest.raises(RuntimeError, match="copies transformers 5.17"):
+        inject_into_model(model, PECoPTConfig(method="gc_lora"))
