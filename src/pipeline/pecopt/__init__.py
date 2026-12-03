@@ -64,4 +64,18 @@ def load_encoder_state(encoder, ckpt_dir) -> dict | None:
     return module.load_adapters(encoder, ckpt_dir)
 
 
-__all__ = ["PECoPTConfig", "apply_pecopt", "load_encoder_state", "save_encoder"]
+def adapter_health(encoder) -> dict[str, float]:
+    """Health metrics of a PE-CoPT encoder's adapters from its latest forward ({} for none)."""
+    config = getattr(encoder, "pecopt_config", None)
+    if config is None:
+        return {}
+    return importlib.import_module(_METHOD_MODULES[config.method]).adapter_health(encoder)
+
+
+__all__ = [
+    "PECoPTConfig",
+    "adapter_health",
+    "apply_pecopt",
+    "load_encoder_state",
+    "save_encoder",
+]

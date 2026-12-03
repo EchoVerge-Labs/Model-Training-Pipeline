@@ -144,8 +144,24 @@ def nondefault_method_params(cfg) -> dict:
     """The training-method knobs, logged only when a run changes them from the default (full
     CoPT, one learning rate): otherwise they are the same constant column in every run."""
     out = {}
-    if cfg.pecopt.method != "full_copt":
-        out["pecopt_method"] = cfg.pecopt.method
+    pe = cfg.pecopt
+    if pe.method != "full_copt":
+        out["pecopt_method"] = pe.method
+    if pe.method == "gc_lora":
+        out.update(
+            {
+                "pecopt_rank": pe.gc_lora_rank,
+                "pecopt_alpha": pe.gc_lora_alpha,
+                "pecopt_scaling": pe.gc_lora_alpha / pe.gc_lora_rank,
+                "pecopt_kernel_size": pe.gc_lora_kernel_size,
+                "pecopt_dropout": pe.gc_lora_dropout,
+                "pecopt_norm": pe.gc_lora_norm,
+                "pecopt_adapter_lr": pe.adapter_lr,
+                "pecopt_head_lr": pe.head_lr,
+                "pecopt_head_warmup_updates": pe.head_warmup_updates,
+                "pecopt_adapter_weight_decay": pe.adapter_weight_decay,
+            }
+        )
     if cfg.head_lr_mult != 1.0:
         out["head_lr_mult"] = cfg.head_lr_mult
     return out

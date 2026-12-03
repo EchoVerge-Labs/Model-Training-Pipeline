@@ -45,6 +45,18 @@ ADAPTER_ATTR = "gc_lora"
 ADAPTER_FILE = "gc_lora.safetensors"
 
 
+def _utterance_std(x: torch.Tensor, valid: torch.Tensor | None) -> torch.Tensor:
+    """Per-utterance standard deviation of (B, r, T) over its valid frames and all channels
+    (the statistic GroupNorm(1, r) divides by), in fp32. Shape (B,)."""
+    x = x.float()
+    if valid is None:
+        return x.std(dim=(1, 2), unbiased=False)
+    m = valid[:, None, :].to(x.dtype)
+    n = (m.sum(dim=(1, 2)) * x.shape[1]).clamp_min(1.0)
+    mean = (x * m).sum(dim=(1, 2)) / n
+    return ((((x - mean[:, None, None]) * m) ** 2).sum(dim=(1, 2)) / n).sqrt()
+
+
 class GCLoRAModule(nn.Module):
     """The GC-LoRA branch for one D -> D projection. forward(z, mask) -> (B, T, D)."""
 
@@ -113,6 +125,8 @@ class GCLoRAModule(nn.Module):
 
         c = self.glu(self.pointwise_conv1(h))  # zero stays zero: no biases
         c = self.depthwise_conv(c)
+        with torch.no_grad():  # health metric: the conv output's utterance-level spread
+            self.last_conv_std = _utterance_std(c, valid).mean()
         if self.norm_kind == "masked_gn":
             c = self._masked_group_norm(c, valid)
         else:
@@ -180,7 +194,12 @@ def _wavlm_self_attention_with_gc_lora(self, hidden_states, attention_mask, gate
     )
     context = context.transpose(0, 1)  # [T, B, D] -> [B, T, D]
     valid = None if key_padding_mask is None else ~key_padding_mask
-    attn_output = self.out_proj(context) + getattr(self, ADAPTER_ATTR)(context, valid)
+    base = self.out_proj(context)
+    branch = getattr(self, ADAPTER_ATTR)
+    delta = branch(context, valid)
+    with torch.no_grad():  # health metric: how much the branch adds next to W_o z
+        branch.last_delta_ratio = delta.float().norm() / base.float().norm().clamp_min(1e-12)
+    attn_output = base + delta
 
     if attn_weights is not None:  # as stock: averaged weights broadcast over the heads
         attn_weights = attn_weights[:, None].broadcast_to(
@@ -357,3 +376,19 @@ def load_adapters(encoder, ckpt_dir) -> dict:
     if b_max != record["lora_b_abs_max"]:  # tripwire: what is in the model is what was saved
         raise RuntimeError(f"adapters after loading {path} differ from the saved ones")
     return record
+
+
+def adapter_health(encoder) -> dict[str, float]:
+    """From the encoder's latest forward, averaged over its layers: the branch's output norm
+    relative to W_o z's (adapter_delta_ratio) and the depthwise conv output's utterance-level
+    standard deviation (gc_lora_conv_std, the scale its GroupNorm removes)."""
+    branches = list(adapter_modules(encoder).values())
+    out = {}
+    for key, attr in (
+        ("adapter_delta_ratio", "last_delta_ratio"),
+        ("gc_lora_conv_std", "last_conv_std"),
+    ):
+        values = [getattr(b, attr) for b in branches if getattr(b, attr, None) is not None]
+        if values:
+            out[key] = torch.stack([v.float() for v in values]).mean().item()
+    return out

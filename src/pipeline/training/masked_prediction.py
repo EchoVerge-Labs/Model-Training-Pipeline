@@ -83,7 +83,7 @@ from pipeline.models.registry import (
     feature_encoder_status,
     get_model_spec,
 )
-from pipeline.pecopt import apply_pecopt
+from pipeline.pecopt import adapter_health, apply_pecopt
 from pipeline.training.language_batching import (
     LanguageBatchSource,
     LanguageSchedule,
@@ -323,6 +323,56 @@ def group_lr(group: dict, step: int, cfg) -> float:
     )
 
 
+def group_grad_norm(group: dict) -> float:
+    """L2 norm of a parameter group's gradients (parameters without one count as zero)."""
+    grads = [p.grad.detach().float().norm() for p in group["params"] if p.grad is not None]
+    return torch.stack(grads).norm().item() if grads else 0.0
+
+
+def pe_size_params(raw_model, cfg, injected: int) -> dict:
+    """MLflow params of a PE-CoPT run: where it injected and how much it trains."""
+    if not cfg.pecopt.is_parameter_efficient:
+        return {}
+    import transformers
+
+    total = sum(p.numel() for p in raw_model.parameters())
+    trainable = sum(p.numel() for p in raw_model.parameters() if p.requires_grad)
+    adapters = sum(p.numel() for p in raw_model.backbone.parameters() if p.requires_grad)
+    return {
+        "pecopt_injected_layers": injected,
+        "pecopt_adapter_params": adapters,
+        "trainable_params": trainable,
+        "total_params": total,
+        "trainable_fraction": round(trainable / total, 6),
+        "transformers_version": transformers.__version__,
+    }
+
+
+def pe_health_metrics(
+    raw_model, input_values, attention_mask, adapter_gn, head_gn, amp_dtype, use_amp
+) -> dict:
+    """Adapter health at a log step: mean gradient norms over the window, the branch/W_o
+    output ratio and conv spread of the latest (masked) training forward, and the conv
+    spread of the same micro-batch without SSL masking -- what the adapters see downstream
+    (a large gap means utterance-level GroupNorm statistics differ between the two)."""
+    metrics = {
+        "train/adapter_grad_norm": round(adapter_gn, 6),
+        "train/head_grad_norm": round(head_gn, 6),
+    }
+    metrics.update(
+        {f"train/{k}": round(v, 6) for k, v in adapter_health(raw_model.backbone).items()}
+    )
+    was_training = raw_model.training
+    raw_model.eval()  # no dropout or LayerDrop, so every layer reports
+    with torch.no_grad(), torch.autocast(device_type="cuda", dtype=amp_dtype, enabled=use_amp):
+        raw_model(input_values, attention_mask=attention_mask)
+    raw_model.train(was_training)
+    unmasked = adapter_health(raw_model.backbone).get("gc_lora_conv_std")
+    if unmasked is not None:
+        metrics["train/gc_lora_conv_std_unmasked"] = round(unmasked, 6)
+    return metrics
+
+
 def train(
     params: Params,
     config_path: str = "params-mhubert147.yaml",
@@ -512,6 +562,7 @@ def train(
                 "normalize": normalize,
                 **nondefault_method_params(cfg),
                 **language_batching_params(lb),
+                **pe_size_params(raw_model, cfg, injected),
             }
             mlflow_logger = start_training_run(params, config_path, resume_step, run_params)
             if mlflow_logger is not None:
@@ -543,6 +594,7 @@ def train(
     accum_grad_norm = 0.0
     accum_num_losses = 0
     accum_audio_seconds = 0.0
+    accum_adapter_grad_norm = accum_head_grad_norm = 0.0  # PE-CoPT only
     last_logged_loss = None  # the accumulators reset at every log step, so keep the last value
     log_start_time = time.perf_counter()
 
@@ -662,6 +714,11 @@ def train(
             for p in optimizer.param_groups[0]["params"]:
                 p.grad = None
 
+        if cfg.pecopt.is_parameter_efficient and is_main:
+            adapter_gn, head_gn = (group_grad_norm(g) for g in optimizer.param_groups)
+            accum_adapter_grad_norm += adapter_gn
+            accum_head_grad_norm += head_gn
+
         # Gradient clipping
         if cfg.max_grad_norm > 0:
             grad_norm = torch.nn.utils.clip_grad_norm_(
@@ -724,6 +781,19 @@ def train(
                 metrics.update(
                     log_languages(tracker, update_language, global_step, lang_curves_path)
                 )
+            if cfg.pecopt.is_parameter_efficient:
+                metrics.update(
+                    pe_health_metrics(
+                        raw_model,
+                        input_values,
+                        attention_mask,
+                        accum_adapter_grad_norm / cfg.eval_every_updates,
+                        accum_head_grad_norm / cfg.eval_every_updates,
+                        amp_dtype,
+                        use_amp,
+                    )
+                )
+                accum_adapter_grad_norm = accum_head_grad_norm = 0.0
 
             if mlflow_logger:
                 mlflow_logger.log_metrics(metrics, step=global_step)

@@ -96,3 +96,30 @@ def test_resume_restores_the_adapters_and_their_optimizer_state(tmp_path, monkey
     assert any(not torch.equal(final[k], saved[k]) for k in saved)  # kept training from there
     state = torch.load(tmp_path / "out" / "checkpoint-6" / STATE_FILE, weights_only=True)
     assert [g["start"] for g in state["optimizer"]["param_groups"]] == [2, 0]
+
+
+def test_pe_runs_log_their_settings_and_adapter_health(tmp_path):
+    import torch
+
+    from pipeline.common.tracking import nondefault_method_params
+    from pipeline.models.registry import get_model_spec
+    from pipeline.training.masked_prediction import build_masked_model, pe_health_metrics
+
+    base, shars, labels_path = _setup(tmp_path)
+    full = _params(tmp_path, base, shars, labels_path, max_updates=6).pretrain
+    assert nondefault_method_params(full.model_copy(update={"head_lr_mult": 1.0})) == {}
+    cfg = _gc_lora_params(tmp_path, base, shars, labels_path).pretrain
+    logged = nondefault_method_params(cfg)
+    assert logged["pecopt_method"] == "gc_lora" and logged["pecopt_scaling"] == 16.0
+
+    model, _, _ = build_masked_model(get_model_spec("wavlm"), cfg, 6)
+    model.cuda().train()
+    x = torch.randn(2, 16000, device="cuda")
+    am = torch.ones(2, 16000, dtype=torch.long, device="cuda")
+    am[1, 9000:] = 0
+    model(x, attention_mask=am)
+    metrics = pe_health_metrics(model, x, am, 0.5, 0.25, torch.bfloat16, True)
+    assert metrics["train/adapter_grad_norm"] == 0.5
+    assert metrics["train/adapter_delta_ratio"] == 0.0  # B starts at zero
+    assert metrics["train/gc_lora_conv_std"] > 0 and metrics["train/gc_lora_conv_std_unmasked"] > 0
+    assert model.training  # put back in training mode
