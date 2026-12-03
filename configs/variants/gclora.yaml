@@ -1,5 +1,11 @@
-# PE-CoPT: gc_lora instead of full continued pre-training. The method is a template and
-# raises NotImplementedError until it is implemented (src/pipeline/pecopt/).
+# PE-CoPT: GC-LoRA (gated convolutional LoRA, arXiv 2606.10464) on the attention output
+# projection of every encoder layer, instead of full continued pre-training. The values below
+# are the defaults (pipeline.pecopt.config), spelt out so the run's settings are visible here.
 pretrain:
   pecopt:
     method: gc_lora
+    gc_lora_rank: 8
+    gc_lora_alpha: 128.0
+    gc_lora_kernel_size: 31
+    gc_lora_dropout: 0.1
+    gc_lora_norm: masked_gn

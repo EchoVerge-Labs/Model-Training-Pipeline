@@ -37,6 +37,9 @@ def test_a_params_file_can_pick_a_method():
         {"adapter_placement": "before_layer"},
         {"lora_rank": 0},
         {"gc_lora_rnak": 4},
+        {"gc_lora_kernel_size": 30},
+        {"gc_lora_norm": "batch_norm"},
+        {"gc_lora_dropout": 1.0},
     ],
 )
 def test_invalid_settings_are_rejected(bad):
@@ -98,3 +101,14 @@ def test_post_v2_fields_only_enter_the_fingerprint_of_their_method(monkeypatch):
     assert "gc_lora_rank" not in PECoPTConfig().fingerprint_dump()
     assert "gc_lora_rank" not in PECoPTConfig(method="lora").fingerprint_dump()
     assert PECoPTConfig(method="gc_lora").fingerprint_dump()["gc_lora_rank"] == 8
+
+
+def test_gclora_variant_spells_out_the_defaults():
+    from pipeline.common.schema import load_params
+
+    _, params = load_params("params-wavlm.yaml", ["configs/variants/gclora.yaml"])
+    cfg = params.pretrain.pecopt
+    assert params.run == "wavlm-large-gclora-si-ta-200h-v2"
+    assert cfg.model_dump() == PECoPTConfig(method="gc_lora").model_dump()
+    assert (cfg.gc_lora_alpha, cfg.gc_lora_dropout, cfg.gc_lora_norm) == (128.0, 0.1, "masked_gn")
+    assert "gc_lora_alpha" in params.training_config["pretrain"]["pecopt"]

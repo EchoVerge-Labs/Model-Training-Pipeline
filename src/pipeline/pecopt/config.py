@@ -9,12 +9,17 @@ Pure pydantic, so the schema can use it without importing torch.
 
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 TrainingMethod = Literal["full_copt", "residual_adapter", "lora", "gc_lora"]
 # The DRAFT paper says adapters go "after each encoder block" without saying where, so the
 # placement is a setting to compare rather than a fixed choice.
 AdapterPlacement = Literal["after_attention", "after_ffn", "after_layer"]
+# GC-LoRA's norm after the depthwise conv. masked_gn: GroupNorm(1, r) as in the official code,
+# but with its statistics over the valid frames only (the official code has no padding mask;
+# Whisper's fixed 30 s input never needed one). ln: a per-frame LayerNorm over the r channels,
+# which has no statistics across time (no gap between masked SSL input and clean eval input).
+GCLoRANorm = Literal["masked_gn", "ln"]
 
 
 class PECoPTConfig(BaseModel):
@@ -36,11 +41,28 @@ class PECoPTConfig(BaseModel):
     # GC-LoRA: LoRA on the attention output projection with a gated convolution inside
     gc_lora_rank: int = Field(default=8, gt=0)
     gc_lora_kernel_size: int = Field(default=31, gt=0)
+    # The released code and checkpoints use alpha 128 with rank 8 (scaling alpha/r = 16).
+    gc_lora_alpha: float = Field(default=128.0, gt=0)
+    # Dropout after the second pointwise conv, inside the internal residual (official code).
+    gc_lora_dropout: float = Field(default=0.1, ge=0, lt=1)
+    gc_lora_norm: GCLoRANorm = "masked_gn"
 
     # Fields added after pipeline v2, each with the methods that use it. A run's fingerprint
     # (run.json) leaves a field out unless the run's method uses it, so adding one never
     # changes the fingerprint of an existing run and never strands its checkpoints.
-    FIELDS_ADDED_AFTER_V2: ClassVar[dict[str, tuple[str, ...]]] = {}
+    FIELDS_ADDED_AFTER_V2: ClassVar[dict[str, tuple[str, ...]]] = {
+        "gc_lora_alpha": ("gc_lora",),
+        "gc_lora_dropout": ("gc_lora",),
+        "gc_lora_norm": ("gc_lora",),
+    }
+
+    @field_validator("gc_lora_kernel_size")
+    @classmethod
+    def kernel_is_odd(cls, k: int) -> int:
+        # padding k // 2 keeps the length (and frame alignment) only for an odd kernel
+        if k % 2 == 0:
+            raise ValueError(f"gc_lora_kernel_size must be odd, got {k}")
+        return k
 
     @property
     def is_parameter_efficient(self) -> bool:
