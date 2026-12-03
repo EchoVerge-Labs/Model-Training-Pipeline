@@ -81,9 +81,9 @@ test:  ## run unit tests
 
 # ── Individual pipeline stages ──────────────────────
 
-phase0:  ## measure GPU throughput (run first!); PHASE0_ARGS=--no-freeze-cnn to measure a trainable CNN
+phase0:  ## measure GPU throughput (run first!); VARIANT= for a PE-CoPT method, PHASE0_ARGS=--no-freeze-cnn for a trainable CNN
 	$(REQUIRE_MODEL)
-	$(PYTHON) scripts/phase0_throughput.py --model $(MODEL) --steps 100 $(PHASE0_ARGS)
+	$(PYTHON) scripts/phase0_throughput.py --model $(MODEL) --steps 100 $(RUN_ARGS) $(PHASE0_ARGS)
 
 snapshot:  ## pull catalog from Google Sheet
 	@if [ -z "$${GOOGLE_SHEET_ID:-}" ]; then \

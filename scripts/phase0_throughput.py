@@ -8,9 +8,11 @@ Usage:
     python scripts/phase0_throughput.py --steps 100                    # mHuBERT-147
     python scripts/phase0_throughput.py --model wavlm --steps 100
     python scripts/phase0_throughput.py --model xlsr --precision bf16
+    python scripts/phase0_throughput.py --model wavlm --variant configs/variants/gclora.yaml
 
 Output:
-    logs/phase0/<model>-cnn-<frozen|trainable>.json — machine-readable results (this server's;
+    logs/phase0/<model>[-<method>]-cnn-<frozen|trainable>[-<tag>].json — machine-readable
+    results (<method> for a PE-CoPT variant; this server's;
     git ignores logs/, so the measurements committed under reports/ are never overwritten)
     stdout — human-readable summary
 
@@ -37,19 +39,20 @@ from pipeline.training.regularization import regularization
 
 
 def load_model(model_key: str, params, device, freeze_cnn: bool):
-    """-> (model, extra info for the report). Real pretrained weights, not a toy config."""
+    """-> (model, extra info for the report). Real pretrained weights, not a toy config,
+    with the params' PE-CoPT method injected as the trainer injects it."""
     base_model = params.pretrain.base_model
     print(f"Loading {base_model} ...")
     if params.model_family == "masked_prediction":
-        from pipeline.training.masked_model import MaskedPredictionModel
+        from pipeline.training.masked_prediction import build_masked_model
 
-        model = MaskedPredictionModel(
-            MODEL_REGISTRY[model_key].hf_model_type,
-            base_model,
-            num_clusters=params.cluster.num_clusters,
-            regularization=regularization(params.pretrain, params.model_family),
+        cfg = params.pretrain.model_copy(update={"freeze_feature_encoder": freeze_cnn})
+        model, _, injected = build_masked_model(
+            MODEL_REGISTRY[model_key], cfg, params.cluster.num_clusters
         )
-        extra = {"num_clusters": params.cluster.num_clusters}
+        extra = {"num_clusters": params.cluster.num_clusters, "pecopt_injected_layers": injected}
+        print(describe_feature_encoder(model, MODEL_REGISTRY[model_key]))
+        return model.to(device), extra
     else:
         from transformers import Wav2Vec2ForPreTraining
 
@@ -60,6 +63,9 @@ def load_model(model_key: str, params, device, freeze_cnn: bool):
         assert len(quantizer_keys) > 0, "No quantizer weights — wrong checkpoint?"
         print(f"Quantizer keys present: {len(quantizer_keys)} ✓")
         extra = {"quantizer_keys": len(quantizer_keys)}
+        from pipeline.pecopt import apply_pecopt
+
+        extra["pecopt_injected_layers"] = apply_pecopt(model, params.pretrain.pecopt)
     if freeze_cnn:
         model.freeze_feature_encoder()
     print(describe_feature_encoder(model, MODEL_REGISTRY[model_key]))
@@ -73,9 +79,14 @@ def make_train_step(model_key, model, params, trainer, batch_size, seq_len, devi
     backward, clip, optimizer step. Synthetic audio only; no real data IO or DDP sync."""
     cfg = params.pretrain
     trainable = [p for p in model.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(
-        trainable, lr=5e-5, betas=(0.9, 0.98), eps=1e-6, weight_decay=0.01
-    )
+    if params.model_family == "masked_prediction":
+        # the trainer's own groups (encoder or adapters, head); every group steps here, so a
+        # PE-CoPT run is timed past its head warm-up
+        optimizer = trainer.build_optimizer(model, cfg)
+    else:
+        optimizer = torch.optim.AdamW(
+            trainable, lr=5e-5, betas=(0.9, 0.98), eps=1e-6, weight_decay=0.01
+        )
 
     def batch():
         x = torch.randn(batch_size, seq_len, device=device)
@@ -134,12 +145,14 @@ def measure_throughput(
     batch_seconds: float = 200.0,
     precision: str = "bf16",
     freeze_cnn: bool | None = None,
+    variants=(),
+    tag: str | None = None,
 ):
     """Measure pre-training throughput with synthetic data on real model."""
     from pipeline.common.schema import Params
 
     spec = MODEL_REGISTRY[model_key]
-    params = Params.from_yaml(str(REPO_ROOT / spec.params_file))
+    params = Params.from_yaml(str(REPO_ROOT / spec.params_file), variants, tag)
     assert params.model_key == model_key, f"{spec.params_file} is for {params.model_key}"
     trainer = importlib.import_module(spec.trainer_module)
 
@@ -219,6 +232,9 @@ def measure_throughput(
         "gpu": torch.cuda.get_device_name(),
         "precision": precision,
         "freeze_feature_encoder": freeze_cnn,
+        "pecopt_method": params.pretrain.pecopt.method,
+        "variants": list(variants),
+        "tag": tag,
         "measured": {
             "batch_size": batch_size,
             "seq_seconds": seq_seconds,
@@ -266,7 +282,9 @@ def measure_throughput(
     print("    3. Replace synthetic data with real shards for IO test")
 
     cnn = "frozen" if freeze_cnn else "trainable"
-    out_path = Path(f"logs/phase0/{model_key}-cnn-{cnn}.json")
+    method = params.name_parts["method"] if params.pretrain.pecopt.is_parameter_efficient else ""
+    name = "-".join(x for x in (model_key, method, f"cnn-{cnn}", tag or "") if x)
+    out_path = Path(f"logs/phase0/{name}.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w") as f:
         json.dump(results, f, indent=2)
@@ -289,5 +307,20 @@ if __name__ == "__main__":
         default=None,
         help="override pretrain.freeze_feature_encoder (default: follow the params file)",
     )
+    parser.add_argument(
+        "--variant",
+        action="append",
+        default=[],
+        help="overlay YAML over the model's params file (repeatable), e.g. a PE-CoPT method",
+    )
+    parser.add_argument("--tag", default=None)
     args = parser.parse_args()
-    measure_throughput(args.model, args.steps, args.batch_seconds, args.precision, args.freeze_cnn)
+    measure_throughput(
+        args.model,
+        args.steps,
+        args.batch_seconds,
+        args.precision,
+        args.freeze_cnn,
+        args.variant,
+        args.tag,
+    )
