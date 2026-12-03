@@ -80,6 +80,47 @@ def require_version(expected: str, command: list[str] | None = None) -> str:
     return have
 
 
+# The first slsb whose upstream loader re-attaches PE-CoPT adapters (pecopt.json). An older one
+# loads a PE checkpoint with plain from_pretrained -- the frozen base model -- and would score
+# that under the PE run's name.
+PE_CAPABLE_SLSB = "0.5.1"
+
+
+def _version_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", version)[:3])
+
+
+def require_pe_capable(upstream, version: str) -> None:
+    """Refuse to evaluate a PE-CoPT checkpoint (a directory holding pecopt.json) with an slsb
+    that cannot load its adapters, or one whose adapters never trained (a head-only warm-up:
+    its encoder is exactly the frozen base, so its scores would be the base model's)."""
+    import json
+
+    from pipeline.common.checkpoints import PECOPT_FILE
+
+    record_path = Path(upstream) / PECOPT_FILE
+    if not record_path.is_file():
+        return
+    if _version_tuple(version) < _version_tuple(PE_CAPABLE_SLSB):
+        raise SlsbNotFound(
+            f"{upstream} is a PE-CoPT checkpoint, and slsb {version} cannot load its adapters "
+            f"(it would score the frozen base model). It needs slsb >= {PE_CAPABLE_SLSB}."
+        )
+    record = json.loads(record_path.read_text())
+    if not record.get("lora_b_abs_max"):
+        raise SlsbNotFound(
+            f"{upstream}: its adapters never trained (B is still zero: a head-only warm-up), so "
+            f"its encoder is the frozen base model -- benchmark that with FROZEN=1 instead."
+        )
+
+
+def loader_warnings(stderr: str) -> list[str]:
+    """Lines where transformers says it ignored or freshly initialised weights while loading
+    an upstream: on a checkpoint that should load exactly, a sign the scores are not its own."""
+    flags = ("were not used", "newly initialized", "were not initialized")
+    return [line for line in stderr.splitlines() if any(f in line for f in flags)]
+
+
 if __name__ == "__main__":  # make check-slsb
     import sys
 

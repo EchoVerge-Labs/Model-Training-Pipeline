@@ -42,3 +42,29 @@ def test_a_pe_run_needs_pecopt_json_and_a_full_run_does_not(tmp_path):
     assert is_complete_checkpoint(plain)
     assert not is_complete_checkpoint(plain, parameter_efficient=True)
     assert has_backbone(_checkpoint(tmp_path / "s", weights="model-00001-of-00002.safetensors"))
+
+
+def test_ckpt_and_bench_refuse_a_pe_checkpoint_slsb_cannot_load(tmp_path):
+    import pytest
+
+    from pipeline.eval.slsb import SlsbNotFound, loader_warnings, require_pe_capable
+
+    trained = _checkpoint(tmp_path / "trained")
+    (trained / PECOPT_FILE).write_text(
+        json.dumps({"adapter_file": "gc_lora.safetensors", "lora_b_abs_max": 0.1})
+    )
+    head_only = _checkpoint(tmp_path / "head_only")
+    (head_only / PECOPT_FILE).write_text(
+        json.dumps({"adapter_file": "gc_lora.safetensors", "lora_b_abs_max": 0.0})
+    )
+    plain = _checkpoint(tmp_path / "plain", pecopt=False, adapters=False)
+
+    with pytest.raises(SlsbNotFound, match="frozen base"):
+        require_pe_capable(trained, "0.5.0")
+    require_pe_capable(trained, "0.5.1")
+    with pytest.raises(SlsbNotFound, match="never trained"):
+        require_pe_capable(head_only, "0.5.1")
+    require_pe_capable(plain, "0.5.0")  # full CoPT and HF ids are not affected
+    require_pe_capable("microsoft/wavlm-large", "0.5.0")
+    stderr = "ok\nSome weights of X were not used when initializing Y: [a]\nfine\n"
+    assert loader_warnings(stderr) == ["Some weights of X were not used when initializing Y: [a]"]

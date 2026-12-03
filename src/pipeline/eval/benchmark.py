@@ -43,6 +43,7 @@ from pipeline.common.schema import Params, add_run_args, load_params, variants_a
 from pipeline.eval.slsb import (
     SlsbNotFound,
     log_results_script,
+    require_pe_capable,
     require_version,
     slsb_command,
     slsb_python,
@@ -351,7 +352,9 @@ def main(argv: list[str] | None = None) -> int:
         slsb = slsb_command()
         script = str(log_results_script())
         if not args.dry_run:
-            print(f"slsb {require_version(plan.slsb_version, slsb)} (= benchmark.slsb_version)")
+            version = require_version(plan.slsb_version, slsb)
+            print(f"slsb {version} (= benchmark.slsb_version)")
+            require_pe_capable(plan.upstream, version)
     except SlsbNotFound as e:
         raise SystemExit(f"ERROR: {e}") from e
 

@@ -12,11 +12,18 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from pipeline.common.checkpoints import has_backbone
+from pipeline.common.checkpoints import PECOPT_FILE, has_backbone
 from pipeline.common.schema import Params, add_run_args, load_params, variants_arg
 from pipeline.common.tracking import RUN_FILE, RUN_ID_FILE, claim_run_folder, reopen_training_run
 from pipeline.eval.benchmark import require_complete_pretraining
-from pipeline.eval.slsb import SlsbNotFound, require_version, slsb_command
+from pipeline.eval.slsb import (
+    SlsbNotFound,
+    loader_warnings,
+    require_pe_capable,
+    require_version,
+    slsb_command,
+    slsb_version,
+)
 
 # Checkpoints are ranked on the DEV score slsb records in each result entry's `details` (the
 # score its probe head was selected on), never on the test metric: choosing a checkpoint by
@@ -104,6 +111,8 @@ def _evaluate(
         cmd.extend(["--data-dir", data_dir, "--params", str(slsb_params)])
 
     result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    for line in loader_warnings(result.stderr):  # shown even when the eval succeeds
+        print(f"WARNING ({ckpt_path.name}, slsb): {line.strip()}")
     if result.returncode != 0:
         print(f"WARNING: Eval failed for {ckpt_path.name}:\n{result.stderr[-2000:]}")
         return float("inf")
@@ -184,6 +193,17 @@ def main():
         return
 
     slsb = find_slsb(str(raw.get("benchmark", {}).get("slsb_version")))
+    if cfg.pecopt.is_parameter_efficient:
+        version = slsb_version(slsb)
+        try:
+            for ckpt in checkpoints:
+                if not (ckpt / PECOPT_FILE).is_file():
+                    raise SlsbNotFound(
+                        f"{ckpt} is a PE-CoPT run's checkpoint without {PECOPT_FILE}"
+                    )
+                require_pe_capable(ckpt, version)
+        except SlsbNotFound as e:
+            raise SystemExit(f"ERROR: {e}") from e
     print(f"Evaluating {len(checkpoints)} checkpoints on proxy task: {proxy_task}")
     results = {}
     for ckpt in checkpoints:
