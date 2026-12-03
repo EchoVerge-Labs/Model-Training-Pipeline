@@ -1,0 +1,9 @@
+# Gumbel temperature held at 0.5 for the whole run (contrastive models only: xlsr, wav2vec2).
+# Matches xlsr300m-copt200h-cnn-unfreeze (xls-r branch, 57b92fd), so a frozen-CNN twin
+# differs from it only in the CNN switch. Not a recommended value: the released XLS-R and
+# wav2vec2-lv60 codebooks finished at 0.1, fairseq continued training restarts at 2.0, and
+# no published work compares temperatures. The params files' default stays 1.0.
+tag: gumbel05
+pretrain:
+  max_gumbel_temperature: 0.5
+  min_gumbel_temperature: 0.5   # with max = min the decay has no effect: constant 0.5
