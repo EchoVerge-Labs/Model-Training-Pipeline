@@ -1,6 +1,6 @@
 torch>=2.0
 torchaudio
-transformers>=4.40
+transformers==5.17.0  # pinned: the GC-LoRA WavLM attention patch copies its internals
 accelerate
 datasets
 soundfile
