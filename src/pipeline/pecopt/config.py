@@ -7,7 +7,7 @@ are parameter-efficient templates, not implemented yet (see the stub modules).
 Pure pydantic, so the schema can use it without importing torch.
 """
 
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
@@ -33,6 +33,19 @@ class PECoPTConfig(BaseModel):
     gc_lora_rank: int = Field(default=8, gt=0)
     gc_lora_kernel_size: int = Field(default=31, gt=0)
 
+    # Fields added after pipeline v2, each with the methods that use it. A run's fingerprint
+    # (run.json) leaves a field out unless the run's method uses it, so adding one never
+    # changes the fingerprint of an existing run and never strands its checkpoints.
+    FIELDS_ADDED_AFTER_V2: ClassVar[dict[str, tuple[str, ...]]] = {}
+
     @property
     def is_parameter_efficient(self) -> bool:
         return self.method != "full_copt"
+
+    def fingerprint_dump(self) -> dict:
+        """model_dump() without the post-v2 fields this run's method does not use."""
+        dump = self.model_dump()
+        for field, methods in self.FIELDS_ADDED_AFTER_V2.items():
+            if self.method not in methods:
+                dump.pop(field, None)
+        return dump

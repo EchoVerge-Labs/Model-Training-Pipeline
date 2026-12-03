@@ -582,6 +582,7 @@ class Params(BaseModel):
         ):
             for key in keys:
                 (dump.get(section) or {}).pop(key, None)
+        dump["pretrain"]["pecopt"] = self.pretrain.pecopt.fingerprint_dump()
         return dump
 
     @model_validator(mode="after")

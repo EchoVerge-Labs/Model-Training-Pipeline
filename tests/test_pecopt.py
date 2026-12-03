@@ -50,3 +50,45 @@ def test_inject_dispatches_to_the_method_module(monkeypatch):
     model, config = object(), PECoPTConfig(method="lora")
     assert apply_pecopt(model, config) == 24
     assert calls == [(model, config)]
+
+
+# Fingerprints of the full-CoPT runs as of pipeline v2 (abc6b14). Adding a PE-CoPT field must
+# not change them, or every existing v2 run folder would refuse to resume, select or bench.
+_V2_FINGERPRINTS = {
+    ("params-hubert.yaml", ()): "cff5d3e3d20d6dda",
+    ("params-hubert.yaml", ("cnn",)): "ed45ef02945fe450",
+    ("params-hubert.yaml", ("homog",)): "29eb0c0a2c8328a5",
+    ("params-hubert.yaml", ("smoke-1h",)): "20193b73e17b2684",
+    ("params-mhubert147.yaml", ()): "e46add3b309c2325",
+    ("params-mhubert147.yaml", ("cnn",)): "bf820be42293d676",
+    ("params-mhubert147.yaml", ("homog",)): "61b49b89e1d66b98",
+    ("params-mhubert147.yaml", ("smoke-1h",)): "a5f752d6e0bc46d4",
+    ("params-wav2vec2.yaml", ()): "b0eb071eb3c63ab5",
+    ("params-wav2vec2.yaml", ("cnn",)): "689723ff5b9eece2",
+    ("params-wav2vec2.yaml", ("homog",)): "cca8fcc93045b588",
+    ("params-wav2vec2.yaml", ("smoke-1h",)): "862d109afbb5448d",
+    ("params-wavlm.yaml", ()): "618cb3737ed417ba",
+    ("params-wavlm.yaml", ("cnn",)): "08d517bd7dc261fc",
+    ("params-wavlm.yaml", ("homog",)): "47e5203549a65827",
+    ("params-wavlm.yaml", ("smoke-1h",)): "02f4c92fa1cf3274",
+    ("params-xlsr.yaml", ()): "ddf07d9eccebf885",
+    ("params-xlsr.yaml", ("cnn",)): "6c33e0e66279a8ba",
+    ("params-xlsr.yaml", ("homog",)): "506059f3cff4a0ef",
+    ("params-xlsr.yaml", ("smoke-1h",)): "fff0e03aa6bc6fef",
+}
+
+
+@pytest.mark.parametrize(("path", "variants"), list(_V2_FINGERPRINTS))
+def test_full_copt_fingerprints_are_unchanged_since_v2(path, variants):
+    from pipeline.common.schema import load_params
+    from pipeline.common.tracking import run_record
+
+    _, params = load_params(path, [f"configs/variants/{v}.yaml" for v in variants])
+    assert run_record(params)["fingerprint"] == _V2_FINGERPRINTS[(path, variants)]
+
+
+def test_post_v2_fields_only_enter_the_fingerprint_of_their_method(monkeypatch):
+    monkeypatch.setattr(PECoPTConfig, "FIELDS_ADDED_AFTER_V2", {"gc_lora_rank": ("gc_lora",)})
+    assert "gc_lora_rank" not in PECoPTConfig().fingerprint_dump()
+    assert "gc_lora_rank" not in PECoPTConfig(method="lora").fingerprint_dump()
+    assert PECoPTConfig(method="gc_lora").fingerprint_dump()["gc_lora_rank"] == 8
