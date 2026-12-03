@@ -416,7 +416,9 @@ more with `VARIANT=` (comma-separated), and the run's name follows:
 |---|---|---|
 | `cnn.yaml` | the CNN feature encoder trains (full CoPT) | `…-cnn` |
 | `homog.yaml` | language-homogeneous updates | `…-homog` |
-| `adapter.yaml`, `lora.yaml`, `gclora.yaml` | the PE-CoPT method (templates, not implemented yet) | method slot |
+| `gclora.yaml` | PE-CoPT with GC-LoRA (WavLM; see [docs/gc-lora.md](docs/gc-lora.md)) | method slot |
+| `gclora-*.yaml` | GC-LoRA pilots, head-only reference, LoRA-Output control, smoke | `…-u1500-v2-lr6e-5`, `…-v2-loraout`, … |
+| `adapter.yaml`, `lora.yaml` | other PE-CoPT methods (templates, not implemented yet) | method slot |
 | `smoke-1h.yaml` | 1 h selection, 68 updates, ER-only benchmark, the 200 h k-means; tag `smoke` | `…-si-ta-1h-v2-smoke` |
 
 ```bash
@@ -444,8 +446,11 @@ reuses the 200 h one).
   wall-clock estimate for the configured `max_updates`, and saves them to
   `logs/phase0/<key>-cnn-<frozen|trainable>.json` (this server's; the older measurements
   committed as `reports/phase0-<key>.json` are kept and never overwritten). If training OOMs, lower
-  `pretrain.per_device_max_seconds` in the model's params file (e.g. 200 → 150; gradient
-  accumulation keeps the effective batch the same). `PHASE0_ARGS=--no-freeze-cnn` measures the
+  `pretrain.per_device_max_seconds` in the model's params file to a divisor of
+  `target_batch_seconds` (1600: e.g. 200 → 160 or 100), so gradient accumulation keeps the
+  effective batch the same (accumulation steps are `int(1600 / (seconds × GPUs))`, so 150 would
+  give 10 × 150 = 1,500 s updates). The setting is not in the run's name, so give the run a
+  `TAG=`. `PHASE0_ARGS=--no-freeze-cnn` measures the
   trainable-CNN case.
 - **CNN feature encoder**: frozen by default (`pretrain.freeze_feature_encoder: true`,
   transformer-only CoPT). `VARIANT=configs/variants/cnn.yaml` trains it too (full CoPT, the run
@@ -639,7 +644,8 @@ Code is grouped by concern; a model differs from another only by its registry sp
 ```
 params-data.yaml            shared data selection + sharding
 params-<model>.yaml         one per model: base, objective, cluster, selection, benchmark
-configs/variants/           overlays: cnn, homog, adapter / lora / gclora, smoke-1h
+configs/variants/           overlays: cnn, homog, adapter / lora / gclora (+ gclora-*), smoke-1h
+docs/gc-lora.md             GC-LoRA continued pre-training: placement, runs, checkpoints, checks
 src/pipeline/
   train.py                  CLI entry point; dispatches on objective family
   common/                   infra used everywhere (no model/family logic)
@@ -653,10 +659,10 @@ src/pipeline/
     contrastive.py             XLS-R / wav2vec2
     masked_model.py            backbone + linear cluster-id head
     language_batching.py       language-homogeneous updates (homog)
-  pecopt/                   full_copt (default) + PE-CoPT method templates
+  pecopt/                   full_copt (default), GC-LoRA (gc_lora.py), adapter / LoRA templates
   data/                     snapshot_catalog / drive_index / select / materialise / shard
   labels/                   fit_kmeans / assign_cluster_labels / layer_features (k-means targets)
-  eval/                     select_checkpoint / benchmark (+ slsb.py) / report
+  eval/                     select_checkpoint / benchmark (+ slsb.py) / report / layer_drift
 scripts/
   launch_pretrain.sh        torchrun wrapper (single- and multi-node)
   phase0_throughput.py      throughput / memory probe

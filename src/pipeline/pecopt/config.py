@@ -1,8 +1,9 @@
 """How to train: full continued pre-training (CoPT) or one of three PE-CoPT methods.
 
-`method` names the training approach. `full_copt` is the default and today's behaviour:
-every weight trains (except the CNN, per pretrain.freeze_feature_encoder). The other three
-are parameter-efficient templates, not implemented yet (see the stub modules).
+`method` names the training approach. `full_copt` is the default: every weight trains
+(except the CNN, per pretrain.freeze_feature_encoder). `gc_lora` freezes the encoder and
+trains GC-LoRA branches on every attention output projection (WavLM; docs/gc-lora.md);
+`residual_adapter` and `lora` are templates, not implemented yet (see the stub modules).
 
 Pure pydantic, so the schema can use it without importing torch.
 """

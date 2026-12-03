@@ -21,6 +21,9 @@ the low-rank features at padded frames before the convolutions, computes the nor
 statistics over valid frames only (in fp32), and zeroes its output at padded frames, so the
 valid frames of a padded batch get exactly what each utterance gets on its own. Without a
 mask it computes what the official module computes.
+
+With conv=False (pecopt.gc_lora_conv: false) the convolution is not built and the branch is
+(alpha / r) * B A z: the LoRA-Output control.
 """
 
 import functools
