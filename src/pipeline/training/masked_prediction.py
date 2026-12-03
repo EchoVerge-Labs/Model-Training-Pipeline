@@ -198,22 +198,27 @@ def prediction_perplexity(prob_sum: torch.Tensor, n_frames: int) -> float:
 
 
 def resume_point(
-    resume_from: str | Path | None, output_dir: Path, auto_resume: bool
+    resume_from: str | Path | None,
+    output_dir: Path,
+    auto_resume: bool,
+    parameter_efficient: bool = False,
 ) -> tuple[int, Path] | None:
     """(step, checkpoint dir) to resume from, or None to start fresh. An explicit
     --resume-from must be a complete checkpoint; otherwise the newest complete one in
-    output_dir is used (--no-resume disables that). Mirrors the contrastive trainer."""
+    output_dir is used (--no-resume disables that). A PE-CoPT run's checkpoint is only
+    complete with its pecopt.json and adapter file. Mirrors the contrastive trainer."""
     if resume_from is not None:
         path = Path(resume_from)
-        if not is_complete_checkpoint(path):
+        if not is_complete_checkpoint(path, parameter_efficient=parameter_efficient):
             raise FileNotFoundError(
-                f"--resume-from {path}: not a complete checkpoint "
-                f"(needs config.json, model weights, {HEAD_FILE} and {STATE_FILE})"
+                f"--resume-from {path}: not a complete checkpoint (needs config.json, model "
+                f"weights, {HEAD_FILE} and {STATE_FILE}, and for PE-CoPT pecopt.json and "
+                f"its adapter file)"
             )
         return checkpoint_step(path), path
     if not auto_resume:
         return None
-    return latest_checkpoint(output_dir)
+    return latest_checkpoint(output_dir, parameter_efficient=parameter_efficient)
 
 
 def build_masked_model(spec, cfg, num_clusters: int, resume_dir: Path | None = None):
@@ -375,7 +380,7 @@ def train(
     if is_main:
         for stale in output_dir.glob("checkpoint-*.tmp"):  # a save that never finished
             shutil.rmtree(stale, ignore_errors=True)
-    resume = resume_point(resume_from, output_dir, auto_resume)
+    resume = resume_point(resume_from, output_dir, auto_resume, cfg.pecopt.is_parameter_efficient)
     resume_step = resume[0] if resume else 0
     if world_size > 1:
         # Every rank reads its own output_dir; ranks on different nodes must

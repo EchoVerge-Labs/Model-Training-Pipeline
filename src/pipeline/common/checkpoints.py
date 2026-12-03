@@ -6,6 +6,7 @@ a half-written directory that looks complete; `.tmp` dirs don't match
 CHECKPOINT_RE and are ignored (and cleaned up on the next start).
 """
 
+import json
 import os
 import re
 import shutil
@@ -25,32 +26,55 @@ def checkpoint_step(path: Path) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def has_adapters(path: Path) -> bool:
+    """A PE-CoPT checkpoint (one with pecopt.json) holds the adapter file its record names.
+    True for a checkpoint without pecopt.json (nothing to hold)."""
+    record = Path(path) / PECOPT_FILE
+    if not record.exists():
+        return True
+    try:
+        adapter_file = json.loads(record.read_text())["adapter_file"]
+    except (ValueError, KeyError, TypeError):
+        return False
+    return (Path(path) / adapter_file).exists()
+
+
 def has_backbone(path: Path) -> bool:
-    """A loadable encoder (what `slsb --upstream` needs): config plus weights (sharded or
-    not). True for every model family."""
-    has_weights = any(path.glob("*.safetensors")) or any(path.glob("pytorch_model*.bin"))
-    return path.is_dir() and (path / "config.json").exists() and has_weights
+    """A loadable encoder (what `slsb --upstream` needs): config plus the model's weights
+    (model*.safetensors or pytorch_model*.bin, sharded or not), and for a PE-CoPT checkpoint
+    its adapter file. True for every model family."""
+    path = Path(path)
+    has_weights = any(path.glob("model*.safetensors")) or any(path.glob("pytorch_model*.bin"))
+    return path.is_dir() and (path / "config.json").exists() and has_weights and has_adapters(path)
 
 
-def is_complete_checkpoint(path: Path, with_head: bool = True) -> bool:
+def is_complete_checkpoint(
+    path: Path, with_head: bool = True, parameter_efficient: bool = False
+) -> bool:
     """Backbone and optimizer state present, plus the prediction head for the masked-
-    prediction family (with_head); the contrastive family has no separate head."""
+    prediction family (with_head; the contrastive family has no separate head), plus
+    pecopt.json for a PE-CoPT run's checkpoint (parameter_efficient)."""
     complete = has_backbone(path) and (path / STATE_FILE).exists()
-    return complete and (not with_head or (path / HEAD_FILE).exists())
+    complete = complete and (not with_head or (path / HEAD_FILE).exists())
+    return complete and (not parameter_efficient or (Path(path) / PECOPT_FILE).exists())
 
 
-def list_checkpoints(output_dir: str | Path, with_head: bool = True) -> list[tuple[int, Path]]:
+def list_checkpoints(
+    output_dir: str | Path, with_head: bool = True, parameter_efficient: bool = False
+) -> list[tuple[int, Path]]:
     """Complete checkpoints as (step, dir), oldest first."""
     found = []
     for p in Path(output_dir).glob("checkpoint-*"):
         step = checkpoint_step(p)
-        if step is not None and is_complete_checkpoint(p, with_head):
+        if step is not None and is_complete_checkpoint(p, with_head, parameter_efficient):
             found.append((step, p))
     return sorted(found)
 
 
-def latest_checkpoint(output_dir: str | Path, with_head: bool = True) -> tuple[int, Path] | None:
-    found = list_checkpoints(output_dir, with_head)
+def latest_checkpoint(
+    output_dir: str | Path, with_head: bool = True, parameter_efficient: bool = False
+) -> tuple[int, Path] | None:
+    found = list_checkpoints(output_dir, with_head, parameter_efficient)
     return found[-1] if found else None
 
 
@@ -110,6 +134,7 @@ def find_resume(
     device,
     auto_resume: bool = True,
     with_head: bool = True,
+    parameter_efficient: bool = False,
 ) -> tuple[Path, dict] | None:
     """Decide what to resume from. Returns (checkpoint dir, training state) or None.
 
@@ -120,7 +145,7 @@ def find_resume(
     """
     if resume_from is not None:
         path = Path(resume_from)
-        if not is_complete_checkpoint(path, with_head):
+        if not is_complete_checkpoint(path, with_head, parameter_efficient):
             raise FileNotFoundError(
                 f"--resume-from {path}: not a complete checkpoint "
                 f"(needs config.json, model weights and {STATE_FILE})"
@@ -128,7 +153,7 @@ def find_resume(
         return path, load_training_state(path, device)
     if not auto_resume:
         return None
-    for _, path in reversed(list_checkpoints(output_dir, with_head)):
+    for _, path in reversed(list_checkpoints(output_dir, with_head, parameter_efficient)):
         try:
             return path, load_training_state(path, device)
         except Exception as e:  # noqa: BLE001 -- any unreadable file just means "try the previous one"
