@@ -23,14 +23,21 @@ valid frames of a padded batch get exactly what each utterance gets on its own. 
 mask it computes what the official module computes.
 """
 
+import functools
 import math
+import types
 
 import torch
 from torch import nn
+from torch.nn import functional as F
 
 # Bumped whenever a change alters what a saved adapter means (pecopt.json records it, and the
 # SLSB loader refuses a format it does not know).
 FORMAT_VERSION = 1
+# Names the attention patch below; recorded in pecopt.json so a loader can refuse another one.
+WAVLM_PATCH_ID = "wavlm-mha-identity-out-proj-v1"
+# Where the branch sits in each attention module (state_dict: ...attention.gc_lora.*).
+ADAPTER_ATTR = "gc_lora"
 
 
 class GCLoRAModule(nn.Module):
@@ -125,6 +132,97 @@ def gc_lora_module(config, dim: int) -> GCLoRAModule:
     )
 
 
+@functools.cache
+def _identity(dim: int, device: torch.device, dtype: torch.dtype) -> tuple[torch.Tensor, ...]:
+    """(I_dim, 0_dim): an out-projection that changes nothing. Cached rather than registered
+    as buffers, so DDP does not broadcast 24 copies of a 1024x1024 identity every step."""
+    return torch.eye(dim, device=device, dtype=dtype), torch.zeros(dim, device=device, dtype=dtype)
+
+
+def _wavlm_self_attention_with_gc_lora(self, hidden_states, attention_mask, gated_position_bias):
+    """WavLMAttention.torch_multi_head_self_attention (transformers 5.17.0,
+    models/wavlm/modeling_wavlm.py L192-244) with the out-projection taken out of
+    F.multi_head_attention_forward, so the per-frame context z (B, T, D) exists:
+    returns out_proj(z) + gc_lora(z, frame mask) instead of out_proj(z).
+
+    Stock WavLM hands out_proj.weight to F.multi_head_attention_forward, which applies it on
+    a flattened (T*B, D) tensor; a module wrapped around out_proj would never be called."""
+    query = key = value = hidden_states.transpose(0, 1)
+    key_padding_mask = attention_mask.ne(1) if attention_mask is not None else None
+    eye, zero = _identity(self.embed_dim, self.out_proj.weight.device, self.out_proj.weight.dtype)
+    context, attn_weights = F.multi_head_attention_forward(
+        query,
+        key,
+        value,
+        self.embed_dim,
+        self.num_heads,
+        torch.empty([0]),
+        torch.cat((self.q_proj.bias, self.k_proj.bias, self.v_proj.bias)),
+        None,
+        None,
+        False,
+        self.dropout,
+        eye,
+        zero,
+        self.training,
+        key_padding_mask,
+        need_weights=True,
+        attn_mask=gated_position_bias,
+        use_separate_proj_weight=True,
+        q_proj_weight=self.q_proj.weight,
+        k_proj_weight=self.k_proj.weight,
+        v_proj_weight=self.v_proj.weight,
+    )
+    context = context.transpose(0, 1)  # [T, B, D] -> [B, T, D]
+    valid = None if key_padding_mask is None else ~key_padding_mask
+    attn_output = self.out_proj(context) + getattr(self, ADAPTER_ATTR)(context, valid)
+
+    if attn_weights is not None:  # as stock: averaged weights broadcast over the heads
+        attn_weights = attn_weights[:, None].broadcast_to(
+            attn_weights.shape[:1] + (self.num_heads,) + attn_weights.shape[1:]
+        )
+    return attn_output, attn_weights
+
+
+def find_encoder(model) -> nn.Module:
+    """The transformers encoder model inside `model` (MaskedPredictionModel.backbone,
+    Wav2Vec2ForPreTraining.wav2vec2) or `model` itself."""
+    for attr in ("backbone", "wav2vec2"):
+        if isinstance(getattr(model, attr, None), nn.Module):
+            return getattr(model, attr)
+    return model
+
+
+def adapter_modules(model) -> dict[str, GCLoRAModule]:
+    """name -> GCLoRAModule for every injected branch, in layer order."""
+    return {n: m for n, m in model.named_modules() if isinstance(m, GCLoRAModule)}
+
+
 def inject_into_model(model, config) -> int:
-    """Template: wrap the attention output projection of every encoder layer."""
-    raise NotImplementedError("GC-LoRA: injection not implemented yet")
+    """Adds a GC-LoRA branch to the attention output projection of every encoder layer and
+    freezes the encoder, so only the branches (and whatever sits outside the encoder, such as
+    a masked-prediction head) train. Returns the number of layers patched.
+
+    Call it after from_pretrained (so HF's weight init never touches the zero B) and before
+    the optimizer is built and any checkpoint's adapter weights are loaded."""
+    from transformers.models.wavlm.modeling_wavlm import WavLMAttention, WavLMModel
+
+    encoder = find_encoder(model)
+    if not isinstance(encoder, WavLMModel):
+        raise NotImplementedError(
+            f"GC-LoRA is implemented for WavLM only so far, not {type(encoder).__name__}"
+        )
+    if adapter_modules(encoder):
+        raise RuntimeError("GC-LoRA is already injected into this model")
+    encoder.requires_grad_(False)
+    count = 0
+    for attention in encoder.modules():
+        if isinstance(attention, WavLMAttention):
+            weight = attention.out_proj.weight
+            branch = gc_lora_module(config, attention.embed_dim).to(weight.device)
+            setattr(attention, ADAPTER_ATTR, branch)
+            attention.torch_multi_head_self_attention = types.MethodType(
+                _wavlm_self_attention_with_gc_lora, attention
+            )
+            count += 1
+    return count

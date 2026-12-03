@@ -52,3 +52,51 @@ def test_without_a_mask_it_computes_the_official_module():
 def test_even_kernel_is_rejected():
     with pytest.raises(ValueError):
         GCLoRAModule(64, kernel_size=30)
+
+
+@pytest.mark.parametrize("stable_layer_norm", [True, False])
+def test_injection_into_wavlm_is_exact_at_init_and_trains_only_the_branches(stable_layer_norm):
+    from transformers import WavLMConfig, WavLMModel
+
+    from pipeline.pecopt import PECoPTConfig, apply_pecopt
+    from pipeline.pecopt.gc_lora import adapter_modules
+
+    device = get_device()
+    torch.manual_seed(0)
+    config = WavLMConfig(
+        hidden_size=64,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        intermediate_size=128,
+        conv_dim=(32, 32),
+        conv_stride=(5, 4),
+        conv_kernel=(10, 8),
+        num_conv_pos_embeddings=16,
+        num_conv_pos_embedding_groups=4,
+        do_stable_layer_norm=stable_layer_norm,
+    )
+    stock = WavLMModel(config).to(device).double().eval()
+    patched = WavLMModel(config).to(device).double().eval()
+    patched.load_state_dict(stock.state_dict())
+    assert apply_pecopt(patched, PECoPTConfig(method="gc_lora")) == 2
+    patched.double()
+
+    x = torch.randn(2, 4000, device=device, dtype=torch.float64)
+    am = torch.ones(2, 4000, dtype=torch.long, device=device)
+    am[1, 2500:] = 0
+    with torch.no_grad():
+        ref = stock(x, attention_mask=am, output_hidden_states=True).hidden_states
+        got = patched(x, attention_mask=am, output_hidden_states=True).hidden_states
+    for a, b in zip(ref, got):
+        torch.testing.assert_close(a, b, atol=1e-10, rtol=1e-10)
+
+    trainable = {n for n, p in patched.named_parameters() if p.requires_grad}
+    assert trainable and all(".attention.gc_lora." in n for n in trainable)
+    branches = list(adapter_modules(patched).values())
+    with torch.no_grad():
+        for m in branches:
+            torch.nn.init.normal_(m.lora_B.weight, std=0.1)
+    patched(x, attention_mask=am).last_hidden_state.square().sum().backward()
+    assert all(
+        p.grad is not None and p.grad.abs().max() > 0 for m in branches for p in m.parameters()
+    )

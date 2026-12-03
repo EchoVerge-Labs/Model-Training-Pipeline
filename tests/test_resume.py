@@ -402,13 +402,13 @@ def test_a_masked_prediction_model_key_is_rejected(tmp_path):
         _run(params, tmp_path)
 
 
-def test_a_pe_copt_method_stops_at_the_template_until_it_is_implemented(tmp_path):
+def test_gc_lora_stops_on_wav2vec2_until_it_is_ported(tmp_path):
     from pipeline.pecopt import PECoPTConfig
 
     base = _make_base(tmp_path)
     params = _params(tmp_path, base)
     params.pretrain.pecopt = PECoPTConfig(method="gc_lora")
-    with pytest.raises(NotImplementedError, match="template only"):
+    with pytest.raises(NotImplementedError, match="WavLM only"):
         _run(params, tmp_path)
 
 
