@@ -23,4 +23,15 @@ def apply_pecopt(model, config: PECoPTConfig) -> int:
     return importlib.import_module(_METHOD_MODULES[config.method]).inject_into_model(model, config)
 
 
-__all__ = ["PECoPTConfig", "apply_pecopt"]
+def save_encoder(encoder, save_dir) -> dict | None:
+    """encoder.save_pretrained(save_dir); for an encoder with PE-CoPT modules, the backbone
+    is saved clean and the adapters beside it (returns their pecopt.json record)."""
+    config = getattr(encoder, "pecopt_config", None)
+    if config is None:
+        encoder.save_pretrained(save_dir)
+        return None
+    module = importlib.import_module(_METHOD_MODULES[config.method])
+    return module.save_pretrained(encoder, save_dir)
+
+
+__all__ = ["PECoPTConfig", "apply_pecopt", "save_encoder"]

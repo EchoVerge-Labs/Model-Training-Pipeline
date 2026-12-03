@@ -14,6 +14,9 @@ from pathlib import Path
 CHECKPOINT_RE = re.compile(r"^checkpoint-(\d+)$")
 HEAD_FILE = "masked_prediction_head.pt"
 STATE_FILE = "training_state.pt"
+# A PE-CoPT checkpoint's record of its adapters (method, settings, adapter file and its sha256).
+# The backbone weights beside it are the frozen base: the adapters live in their own file.
+PECOPT_FILE = "pecopt.json"
 
 
 def checkpoint_step(path: Path) -> int | None:

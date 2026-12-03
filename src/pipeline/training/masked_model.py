@@ -113,8 +113,11 @@ class MaskedPredictionModel(nn.Module):
     def save_pretrained(self, save_dir: str):
         """Saves the encoder as a standalone checkpoint of its own class (what
         pipeline.eval.select_checkpoint / slsb load as an upstream), plus the
-        masked-prediction head separately for training resumption."""
-        self.backbone.save_pretrained(save_dir)
+        masked-prediction head separately for training resumption. A PE-CoPT encoder's
+        adapters go to their own file beside it, with pecopt.json."""
+        from pipeline.pecopt import save_encoder
+
+        save_encoder(self.backbone, save_dir)  # PE-CoPT: clean backbone + adapter file
         torch.save(self.final_proj.state_dict(), Path(save_dir) / HEAD_FILE)
 
     def load_checkpoint(self, ckpt_dir: str | Path):

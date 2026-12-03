@@ -24,8 +24,11 @@ mask it computes what the official module computes.
 """
 
 import functools
+import hashlib
+import json
 import math
 import types
+from pathlib import Path
 
 import torch
 from torch import nn
@@ -38,6 +41,8 @@ FORMAT_VERSION = 1
 WAVLM_PATCH_ID = "wavlm-mha-identity-out-proj-v1"
 # Where the branch sits in each attention module (state_dict: ...attention.gc_lora.*).
 ADAPTER_ATTR = "gc_lora"
+# The adapters' weights in a checkpoint, next to the (clean, base) backbone weights.
+ADAPTER_FILE = "gc_lora.safetensors"
 
 
 class GCLoRAModule(nn.Module):
@@ -215,6 +220,7 @@ def inject_into_model(model, config) -> int:
     if adapter_modules(encoder):
         raise RuntimeError("GC-LoRA is already injected into this model")
     encoder.requires_grad_(False)
+    encoder.pecopt_config = config  # what save_pretrained records in pecopt.json
     count = 0
     for attention in encoder.modules():
         if isinstance(attention, WavLMAttention):
@@ -226,3 +232,75 @@ def inject_into_model(model, config) -> int:
             )
             count += 1
     return count
+
+
+def is_adapter_key(key: str) -> bool:
+    return f".{ADAPTER_ATTR}." in key
+
+
+def split_state_dict(encoder) -> tuple[dict, dict]:
+    """(backbone state without the adapters, the adapters' state), both from state_dict()."""
+    backbone, adapters = {}, {}
+    for key, value in encoder.state_dict().items():
+        (adapters if is_adapter_key(key) else backbone)[key] = value
+    return backbone, adapters
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def adapter_record(encoder, config) -> dict:
+    """pecopt.json: what a loader needs to rebuild and check the adapters."""
+    import torch as _torch
+    import transformers
+
+    _, adapters = split_state_dict(encoder)
+    b_max = max(
+        (v.abs().max().item() for k, v in adapters.items() if k.endswith("lora_B.weight")),
+        default=0.0,
+    )
+    return {
+        "format_version": FORMAT_VERSION,
+        "method": "gc_lora",
+        "encoder_class": type(encoder).__name__,
+        "patch": WAVLM_PATCH_ID,
+        "target": "attention.out_proj input (parallel branch)",
+        "layers": len(adapter_modules(encoder)),
+        "rank": config.gc_lora_rank,
+        "alpha": config.gc_lora_alpha,
+        "scaling": config.gc_lora_alpha / config.gc_lora_rank,
+        "kernel_size": config.gc_lora_kernel_size,
+        "dropout": config.gc_lora_dropout,
+        "norm": config.gc_lora_norm,
+        "adapter_file": ADAPTER_FILE,
+        "adapter_params": sum(v.numel() for v in adapters.values()),
+        "lora_b_abs_max": b_max,  # 0.0: the adapters never trained (head warm-up only)
+        "base_model": getattr(encoder.config, "_name_or_path", None),
+        "transformers": transformers.__version__,
+        "torch": _torch.__version__,
+    }
+
+
+def save_pretrained(encoder, save_dir) -> dict:
+    """encoder.save_pretrained without the adapters (the backbone file is then exactly the
+    base's weights and loads with plain from_pretrained), plus ADAPTER_FILE and pecopt.json.
+    Returns the record."""
+    from safetensors.torch import save_file
+
+    from pipeline.common.checkpoints import PECOPT_FILE
+
+    save_dir = Path(save_dir)
+    backbone, adapters = split_state_dict(encoder)
+    encoder.save_pretrained(save_dir, state_dict=backbone)
+    save_file(
+        {k: v.detach().contiguous().cpu() for k, v in adapters.items()}, save_dir / ADAPTER_FILE
+    )
+    record = adapter_record(encoder, encoder.pecopt_config)
+    record["sha256"] = file_sha256(save_dir / ADAPTER_FILE)
+    (save_dir / PECOPT_FILE).write_text(json.dumps(record, indent=2) + "\n")
+    return record

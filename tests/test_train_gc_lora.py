@@ -27,13 +27,14 @@ def test_head_warmup_then_adapters_train(tmp_path, monkeypatch, capsys):
     assert "gc_lora injected into 2 layers" in capsys.readouterr().out
 
     def adapter_b(folder):
-        weights = load_file(tmp_path / "out" / folder / "model.safetensors")
+        weights = load_file(tmp_path / "out" / folder / "gc_lora.safetensors")
         bs = [v for k, v in weights.items() if k.endswith("gc_lora.lora_B.weight")]
         assert len(bs) == 2
         return bs
 
     assert all(not b.any() for b in adapter_b("checkpoint-2"))  # head warm-up: untouched
     assert all(b.any() for b in adapter_b("checkpoint-4"))  # then they train
+    assert all(b.any() for b in adapter_b("."))  # and the final save has them too
 
 
 def test_each_pe_group_follows_its_own_schedule(tmp_path):
