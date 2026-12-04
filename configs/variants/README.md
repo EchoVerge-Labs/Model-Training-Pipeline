@@ -10,12 +10,12 @@ resulting run name with `make name MODEL=<key> VARIANT=...`.
 | `cnn.yaml` | the CNN feature encoder trains | `-cnn` |
 | `homog.yaml` | language-homogeneous updates | `-homog` |
 | `adapter.yaml` / `lora.yaml` | PE-CoPT method (templates, not implemented yet) | method slot |
-| `gclora.yaml` | PE-CoPT with GC-LoRA on every attention output projection, plus LoRA on every CNN conv (`gc_lora_stem`) | method slot |
+| `gclora.yaml` | PE-CoPT with GC-LoRA on every attention output projection (CNN frozen) | method slot |
 | `gclora-lr3e-5.yaml` / `-lr6e-5` / `-lr1.2e-4` | GC-LoRA adapter LR pilots, 1,500 updates (500 head-only) | `-u1500`, `-lr…` |
 | `gclora-headonly.yaml` | pilot block with the head alone (adapters stay at zero): the floor | `-u1500`, `-headonly` |
 | `gclora-ln.yaml` | pilot block with a per-frame LayerNorm in GC-LoRA | `-u1500`, `-ln` |
 | `gclora-loraout.yaml` | LoRA-Output control: GC-LoRA without the gated convolution | `-loraout` |
-| `gclora-nostem.yaml` | GC-LoRA without the CNN stem LoRA (attention branches only) | `-nostem` |
+| `gclora-stem.yaml` | GC-LoRA plus LoRA on every CNN conv (the official recipes' conv-stem LoRA) | `-stem` |
 | `gclora-smoke.yaml` | after `smoke-1h.yaml`: a 20-update head warm-up | `-smoke` |
 | `smoke-1h.yaml` | 1 h selection, 30 passes (68 updates), ER-only benchmark | `-si-ta-1h-smoke` |
 | `gumbel05.yaml` | Gumbel temperature constant at 0.5 (xlsr, wav2vec2 only), to match `xlsr300m-copt200h-cnn-unfreeze` | `-gumbel05` (tag) |

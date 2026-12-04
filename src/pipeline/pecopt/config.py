@@ -50,10 +50,11 @@ class PECoPTConfig(BaseModel):
     # False drops the gated convolution and leaves the plain A -> B path on W_o's input:
     # the LoRA-Output control, which tells whether the convolution or any W_o adaptation helps.
     gc_lora_conv: bool = True
-    # Plain LoRA (rank gc_lora_rank, alpha gc_lora_alpha) on every conv of the CNN feature
-    # encoder, as the official recipes adapt Whisper's conv stem; the CNN's own weights stay
-    # frozen. False (configs/variants/gclora-nostem.yaml) leaves the attention branches alone.
-    gc_lora_stem: bool = True
+    # True adds plain LoRA (rank gc_lora_rank, alpha gc_lora_alpha) to every conv of the CNN
+    # feature encoder, as the official recipes adapt Whisper's conv stem; the CNN's own weights
+    # stay frozen. Off by default, so the CNN stays exactly the base model's, as in full CoPT
+    # with a frozen CNN; configs/variants/gclora-stem.yaml is the ablation.
+    gc_lora_stem: bool = False
 
     # Optimisation of a PE-CoPT run (used by the methods listed in FIELDS_ADDED_AFTER_V2).
     # The adapters and the new head get their own peak LRs instead of pretrain.peak_lr x
@@ -81,9 +82,8 @@ class PECoPTConfig(BaseModel):
         "gc_lora_stem": ("gc_lora",),
     }
     # Fields also left out of the fingerprint while they hold their default, because they
-    # were added after the first GC-LoRA fingerprints were fixed. gc_lora_stem is not: its
-    # default changed what a GC-LoRA run trains, so every GC-LoRA fingerprint records it.
-    OMITTED_AT_DEFAULT: ClassVar[tuple[str, ...]] = ("gc_lora_conv",)
+    # were added after the first GC-LoRA fingerprints were fixed.
+    OMITTED_AT_DEFAULT: ClassVar[tuple[str, ...]] = ("gc_lora_conv", "gc_lora_stem")
 
     @field_validator("gc_lora_kernel_size")
     @classmethod

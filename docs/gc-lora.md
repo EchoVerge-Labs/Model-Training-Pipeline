@@ -28,8 +28,8 @@ h   = A z
 
 The official recipes also put plain LoRA on Whisper's conv stem (`LoRAConv` on conv1 and
 conv2; inside the paper's 447k parameters, though its text never mentions it). Here the stem
-is WavLM's CNN feature encoder, and `gc_lora_stem: true` (the default) does the same to each
-of its 7 convs:
+is WavLM's CNN feature encoder, and `gc_lora_stem: true` (`configs/variants/gclora-stem.yaml`,
+tag `stem`) does the same to each of its 7 convs:
 
 ```
 conv(x) with W + (alpha / r) * (B A).view(W.shape)     A: r x (in * k), B: out x r, B = 0 at start
@@ -37,24 +37,26 @@ conv(x) with W + (alpha / r) * (B A).view(W.shape)     A: r x (in * k), B: out x
 
 Same rank and alpha as the branches, no dropout (as there). The CNN's own 4.2M weights stay
 frozen; the stem adds 94,288 parameters. Because B starts at zero the CNN's output is
-bit-identical to the base model's at step 0. Unlike a stem-less run, h0 (the input to layer
-1) moves during training.
+bit-identical to the base model's at step 0; during training h0 (the input to layer 1) moves.
 
-`gc_lora_stem: false` (`configs/variants/gclora-nostem.yaml`, tag `nostem`) leaves the
-attention branches alone. A trainable CNN (`configs/variants/cnn.yaml`) is refused for
-GC-LoRA: the whole encoder is frozen, so it would only rename the run.
+**It is off by default** (`gc_lora_stem: false`): the main run keeps the CNN exactly the base
+model's, as full CoPT with a frozen CNN does, so the two differ only in how the transformer
+adapts. The stem also costs about 20 % in speed (phase0: 51.9 vs 63.7 audio-s/s), because
+the backward pass then runs through the CNN at raw-audio resolution. A trainable CNN
+(`configs/variants/cnn.yaml`) is refused for GC-LoRA: the whole encoder is frozen, so it
+would only rename the run.
 
 ## What trains
 
 | | Parameters |
 |---|---|
 | Attention branches (24 x 16,840) | 404,160 |
-| CNN stem LoRA (7 convs) | 94,288 |
 | Masked-prediction head (new) | 512,500 |
-| **Trainable** | **1,010,948 (0.32 % of 316.46M)** |
+| **Trainable** | **916,660 (0.29 % of 316.37M)** |
+| with the stem ablation: + CNN stem LoRA (7 convs) | + 94,288 → 1,010,948 (0.32 %) |
 
-Frozen: the CNN's weights, the feature projection, the positional convolution, the [MASK]
-vector and every transformer weight.
+Frozen: the CNN, the feature projection, the positional convolution, the [MASK] vector and
+every transformer weight.
 
 Code: `src/pipeline/pecopt/gc_lora.py` (module, WavLM attention patch, save/load);
 settings: `src/pipeline/pecopt/config.py`.
@@ -63,7 +65,7 @@ settings: `src/pipeline/pecopt/config.py`.
 
 - The head trains alone for `head_warmup_updates` (500): it starts random while the
   adapters start at zero, so their first gradients would otherwise chase a random head.
-- Then the adapters (branches and stem alike) get their own tri-stage schedule over the
+- Then the adapters (and the stem LoRAs, if on) get their own tri-stage schedule over the
   remaining updates, peaking at `adapter_lr` (6e-5, between the paper's 1e-4 and the
   released recipes' 3e-5); the head uses `head_lr` (5e-4).
 - A run whose head warm-up covers the whole run trains the head only (the reference below).
@@ -81,10 +83,10 @@ follows from the variants.
 | 4. norm pilot | `gclora-ln.yaml` | `…-u1500-v2-ln` | masked GroupNorm vs per-frame LayerNorm, at the chosen LR |
 | 5. main | `gclora.yaml` alone | `wavlm-large-gclora-si-ta-200h-v2` | 13,500 updates, milestones 4.5k / 9k / 13.5k, full SLSB |
 | 6. control | `gclora-loraout.yaml` | `…-gclora-si-ta-200h-v2-loraout` | same schedule without the convolution: does the convolution carry the gain? |
-| 7. ablation | `gclora-nostem.yaml` | `…-gclora-si-ta-200h-v2-nostem` | same schedule without the CNN stem LoRA: what does the stem add? |
+| 7. ablation | `gclora-stem.yaml` | `…-gclora-si-ta-200h-v2-stem` | same schedule plus the CNN stem LoRA: what does the stem add? |
 
 Steps 2-4 are optional: the first comparison goes straight from the smoke run to the main run
-at the default `adapter_lr` (6e-5). If the pilots run, the chosen LR becomes the default
+at the default `adapter_lr` (6e-5), judged at about 1,500 updates from its curves. If the pilots run, the chosen LR becomes the default
 between steps 3 and 5, so the main run stays untagged. Compare the main run with the frozen
 WavLM-Large row and the joint full-CoPT runs (CNN frozen and CNN trained).
 

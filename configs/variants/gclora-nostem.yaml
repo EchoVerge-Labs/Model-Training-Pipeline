@@ -1,8 +1,0 @@
-# GC-LoRA without the CNN stem LoRA: the attention output branches alone (404,160 params on
-# WavLM-Large instead of 498,448), so nothing below layer 1 changes and h0 stays the base
-# model's. Same LR and schedule as the main GC-LoRA run; tells what the stem LoRA adds.
-tag: nostem
-pretrain:
-  pecopt:
-    method: gc_lora
-    gc_lora_stem: false

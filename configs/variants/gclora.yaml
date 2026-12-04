@@ -1,8 +1,8 @@
 # PE-CoPT: GC-LoRA (gated convolutional LoRA, arXiv 2606.10464) on the attention output
-# projection of every encoder layer, instead of full continued pre-training, plus plain LoRA
-# on every CNN conv (gc_lora_stem), as the official recipes adapt Whisper's conv stem. The
-# CNN's own weights stay frozen. The values below are the defaults (pipeline.pecopt.config),
-# spelt out so the run's settings are visible here.
+# projection of every encoder layer, instead of full continued pre-training. The CNN stays
+# frozen and unadapted (gc_lora_stem: false; gclora-stem.yaml adds the official recipes'
+# conv-stem LoRA). The values below are the defaults (pipeline.pecopt.config), spelt out so
+# the run's settings are visible here.
 pretrain:
   pecopt:
     method: gc_lora
@@ -11,4 +11,4 @@ pretrain:
     gc_lora_kernel_size: 31
     gc_lora_dropout: 0.1
     gc_lora_norm: masked_gn
-    gc_lora_stem: true
+    gc_lora_stem: false
