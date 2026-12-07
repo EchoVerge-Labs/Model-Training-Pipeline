@@ -1,0 +1,16 @@
+# Residual adapters as close to the DRAFT paper (arXiv 2206.07931) as this pipeline allows:
+# bottleneck 1024, an adapter after the CNN as well as after every layer, a prediction head
+# that is frozen while the adapters train, and the paper's adapter LR for wav2vec2 / HuBERT.
+# The pipeline has no pretrained head, so it trains alone for 2,000 updates first (its LR
+# ramps for the first 1,000). About 51M adapter parameters on WavLM-Large: NOT size-matched
+# with the other PE-CoPT methods. Still the pipeline's tri-stage schedule, not the paper's.
+tag: draft
+pretrain:
+  pecopt:
+    method: residual_adapter
+    adapter_bottleneck_dim: 1024
+    adapter_placement: after_layer
+    adapter_cnn: true
+    adapter_freeze_head: true
+    head_warmup_updates: 2000
+    adapter_lr: 5e-4

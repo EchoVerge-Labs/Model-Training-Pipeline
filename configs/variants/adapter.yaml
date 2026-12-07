@@ -1,5 +1,13 @@
-# PE-CoPT: residual_adapter instead of full continued pre-training. The method is a template and
-# raises NotImplementedError until it is implemented (src/pipeline/pecopt/).
+# PE-CoPT: a residual bottleneck adapter after every encoder layer, instead of full continued
+# pre-training (WavLM only so far; docs/residual-adapter.md). The encoder stays frozen, CNN
+# included. Bottleneck 16 trains 860,544 adapter parameters on WavLM-Large, close to rank-8
+# LoRA on q and v (786,432), so the two are compared at about the same size. The bottleneck
+# differs from the code default, which the run name does not show, hence the tag.
+tag: b16
 pretrain:
   pecopt:
     method: residual_adapter
+    adapter_bottleneck_dim: 16
+    adapter_placement: after_layer
+    adapter_cnn: false
+    adapter_freeze_head: false

@@ -83,8 +83,7 @@ from pipeline.models.registry import (
     feature_encoder_status,
     get_model_spec,
 )
-from pipeline.pecopt import adapter_health, apply_pecopt
-from pipeline.pecopt.gc_lora import is_adapter_key
+from pipeline.pecopt import adapter_health, apply_pecopt, is_adapter_key
 from pipeline.training.language_batching import (
     LanguageBatchSource,
     LanguageSchedule,
@@ -257,7 +256,7 @@ def build_masked_model(spec, cfg, num_clusters: int, resume_dir: Path | None = N
         frozen = [
             n
             for n, p in model.backbone.named_parameters()
-            if is_adapter_key(n) and not p.requires_grad
+            if is_adapter_key(cfg.pecopt, n) and not p.requires_grad
         ]
         if frozen:
             raise RuntimeError(f"PE-CoPT adapters are frozen and would never train: {frozen[:3]}")
@@ -339,6 +338,22 @@ def group_grad_norm(group: dict) -> float:
     """L2 norm of a parameter group's gradients (parameters without one count as zero)."""
     grads = [p.grad.detach().float().norm() for p in group["params"] if p.grad is not None]
     return torch.stack(grads).norm().item() if grads else 0.0
+
+
+def drop_frozen_grads(optimizer, step: int, pecopt) -> None:
+    """PE-CoPT: drop the gradients of the group that does not train at `step`, so AdamW leaves
+    its weights and moments untouched. During the head warm-up that is the adapters (group 0);
+    afterwards, with adapter_freeze_head, it is the head (group 1)."""
+    if not pecopt.is_parameter_efficient:
+        return
+    if step < pecopt.head_warmup_updates:
+        frozen = optimizer.param_groups[0]
+    elif pecopt.adapter_freeze_head:
+        frozen = optimizer.param_groups[1]
+    else:
+        return
+    for p in frozen["params"]:
+        p.grad = None
 
 
 def pe_size_params(raw_model, cfg, injected: int) -> dict:
@@ -741,10 +756,9 @@ def train(
             tracker.end_update(update_language)
 
         # PE-CoPT head warm-up: only the head steps, the adapters keep their init (and their
-        # AdamW state stays empty). After DDP's all-reduce, so every rank drops the same grads.
-        if global_step < cfg.pecopt.head_warmup_updates and cfg.pecopt.is_parameter_efficient:
-            for p in optimizer.param_groups[0]["params"]:
-                p.grad = None
+        # AdamW state stays empty); a frozen head stops stepping after it. After DDP's
+        # all-reduce, so every rank drops the same grads.
+        drop_frozen_grads(optimizer, global_step, cfg.pecopt)
 
         if cfg.pecopt.is_parameter_efficient and is_main:
             adapter_gn, head_gn = (group_grad_norm(g) for g in optimizer.param_groups)

@@ -1,0 +1,8 @@
+# Residual adapters on top of smoke-1h.yaml (68 updates): a 20-update head warm-up instead of
+# 500, so the adapters train for the last 48 updates. Use after adapter.yaml and smoke-1h.yaml.
+tag: smoke
+pretrain:
+  pecopt:
+    method: residual_adapter
+    adapter_bottleneck_dim: 16
+    head_warmup_updates: 20

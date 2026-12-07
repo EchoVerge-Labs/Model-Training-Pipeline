@@ -40,22 +40,29 @@ def load_encoder(path: str, device):
     if not record_path.is_file():
         return AutoModel.from_pretrained(path).to(device).eval().requires_grad_(False)
 
-    from pipeline.pecopt import PECoPTConfig, load_encoder_state
-    from pipeline.pecopt.gc_lora import inject_into_model
+    from pipeline.pecopt import PECoPTConfig, apply_pecopt, load_encoder_state
 
     record = json.loads(record_path.read_text())
-    config = PECoPTConfig(
-        method=record["method"],
-        gc_lora_rank=record["rank"],
-        gc_lora_alpha=record["alpha"],
-        gc_lora_kernel_size=record["kernel_size"],
-        gc_lora_dropout=record["dropout"],
-        gc_lora_norm=record["norm"],
-        gc_lora_conv=record.get("conv", True),
-        gc_lora_stem=record.get("stem", False),
-    )
+    if record["method"] == "residual_adapter":
+        config = PECoPTConfig(
+            method="residual_adapter",
+            adapter_bottleneck_dim=record["bottleneck_dim"],
+            adapter_placement=record["placement"],
+            adapter_cnn=record.get("cnn", False),
+        )
+    else:
+        config = PECoPTConfig(
+            method=record["method"],
+            gc_lora_rank=record["rank"],
+            gc_lora_alpha=record["alpha"],
+            gc_lora_kernel_size=record["kernel_size"],
+            gc_lora_dropout=record["dropout"],
+            gc_lora_norm=record["norm"],
+            gc_lora_conv=record.get("conv", True),
+            gc_lora_stem=record.get("stem", False),
+        )
     encoder = AutoModel.from_pretrained(path)
-    inject_into_model(encoder, config)
+    apply_pecopt(encoder, config)
     load_encoder_state(encoder, path)
     return encoder.to(device).eval().requires_grad_(False)
 

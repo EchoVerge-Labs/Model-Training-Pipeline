@@ -147,6 +147,15 @@ def nondefault_method_params(cfg) -> dict:
     pe = cfg.pecopt
     if pe.method != "full_copt":
         out["pecopt_method"] = pe.method
+    if pe.method == "residual_adapter":
+        out.update(
+            {
+                "pecopt_bottleneck_dim": pe.adapter_bottleneck_dim,
+                "pecopt_placement": pe.adapter_placement,
+                "pecopt_cnn_adapter": pe.adapter_cnn,
+                "pecopt_freeze_head": pe.adapter_freeze_head,
+            }
+        )
     if pe.method == "gc_lora":
         out.update(
             {
@@ -156,6 +165,11 @@ def nondefault_method_params(cfg) -> dict:
                 "pecopt_kernel_size": pe.gc_lora_kernel_size,
                 "pecopt_dropout": pe.gc_lora_dropout,
                 "pecopt_norm": pe.gc_lora_norm,
+            }
+        )
+    if pe.method in ("gc_lora", "residual_adapter"):
+        out.update(
+            {
                 "pecopt_adapter_lr": pe.adapter_lr,
                 "pecopt_head_lr": pe.head_lr,
                 "pecopt_head_warmup_updates": pe.head_warmup_updates,

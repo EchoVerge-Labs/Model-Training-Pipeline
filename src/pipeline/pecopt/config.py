@@ -3,14 +3,15 @@
 `method` names the training approach. `full_copt` is the default: every weight trains
 (except the CNN, per pretrain.freeze_feature_encoder). `gc_lora` freezes the encoder and
 trains GC-LoRA branches on every attention output projection (WavLM; docs/gc-lora.md);
-`residual_adapter` and `lora` are templates, not implemented yet (see the stub modules).
+`residual_adapter` freezes it and trains a bottleneck adapter in every layer (WavLM;
+docs/residual-adapter.md); `lora` is a template, not implemented yet (see its stub module).
 
 Pure pydantic, so the schema can use it without importing torch.
 """
 
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 TrainingMethod = Literal["full_copt", "residual_adapter", "lora", "gc_lora"]
 # The DRAFT paper says adapters go "after each encoder block" without saying where, so the
@@ -33,6 +34,11 @@ class PECoPTConfig(BaseModel):
     # Residual adapter (DRAFT)
     adapter_bottleneck_dim: int = Field(default=256, gt=0)
     adapter_placement: AdapterPlacement = "after_layer"
+    # Also an adapter on the CNN feature encoder's output (DRAFT: "after the convolution block")
+    adapter_cnn: bool = False
+    # The head trains alone for head_warmup_updates and is then frozen, so only the adapters
+    # train against it (DRAFT keeps its SSL prediction head frozen while adapting).
+    adapter_freeze_head: bool = False
 
     # LoRA, on these attention projections (q_proj / k_proj / v_proj / out_proj)
     lora_rank: int = Field(default=8, gt=0)
@@ -73,10 +79,12 @@ class PECoPTConfig(BaseModel):
         "gc_lora_alpha": ("gc_lora",),
         "gc_lora_dropout": ("gc_lora",),
         "gc_lora_norm": ("gc_lora",),
-        "adapter_lr": ("gc_lora",),
-        "head_lr": ("gc_lora",),
-        "head_warmup_updates": ("gc_lora",),
-        "adapter_weight_decay": ("gc_lora",),
+        "adapter_lr": ("gc_lora", "residual_adapter"),
+        "head_lr": ("gc_lora", "residual_adapter"),
+        "head_warmup_updates": ("gc_lora", "residual_adapter"),
+        "adapter_weight_decay": ("gc_lora", "residual_adapter"),
+        "adapter_cnn": ("residual_adapter",),
+        "adapter_freeze_head": ("residual_adapter",),
         "gc_lora_conv": ("gc_lora",),
         "gc_lora_stem": ("gc_lora",),
     }
@@ -92,6 +100,18 @@ class PECoPTConfig(BaseModel):
         if k % 2 == 0:
             raise ValueError(f"gc_lora_kernel_size must be odd, got {k}")
         return k
+
+    @model_validator(mode="after")
+    def adapter_switches_make_sense(self):
+        on = [n for n in ("adapter_cnn", "adapter_freeze_head") if getattr(self, n)]
+        if on and self.method != "residual_adapter":
+            raise ValueError(f"{', '.join(on)} only applies to method residual_adapter")
+        if self.adapter_freeze_head and self.head_warmup_updates == 0:
+            raise ValueError(
+                "adapter_freeze_head needs head_warmup_updates > 0: it would freeze a head "
+                "that was never trained"
+            )
+        return self
 
     @property
     def is_parameter_efficient(self) -> bool:

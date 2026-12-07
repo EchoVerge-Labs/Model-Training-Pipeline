@@ -36,7 +36,7 @@ V = "configs/variants/"
             "wavlm-large-copt-si-ta-200h-cnn-homog-v2",
         ),
         ("params-hubert.yaml", ["lora.yaml"], None, "hubert-large-lora-si-ta-200h-v2"),
-        ("params-mhubert147.yaml", ["adapter.yaml"], None, "mhubert147-adapter-si-ta-200h-v2"),
+        ("params-mhubert147.yaml", ["adapter.yaml"], None, "mhubert147-adapter-si-ta-200h-v2-b16"),
         ("params-xlsr.yaml", ["gclora.yaml"], "r16", "xlsr300m-gclora-si-ta-200h-v2-r16"),
         ("params-wavlm.yaml", ["smoke-1h.yaml"], None, "wavlm-large-copt-si-ta-1h-v2-smoke"),
         ("params-xlsr.yaml", ["smoke-1h.yaml"], None, "xlsr300m-copt-si-ta-1h-v2-smoke"),
