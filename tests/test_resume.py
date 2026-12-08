@@ -402,13 +402,13 @@ def test_a_masked_prediction_model_key_is_rejected(tmp_path):
         _run(params, tmp_path)
 
 
-def test_gc_lora_stops_on_wav2vec2_until_it_is_ported(tmp_path):
+def test_gc_lora_stops_on_wav2vec2_until_the_trainer_trains_it(tmp_path):
     from pipeline.pecopt import PECoPTConfig
 
     base = _make_base(tmp_path)
     params = _params(tmp_path, base)
     params.pretrain.pecopt = PECoPTConfig(method="gc_lora")
-    with pytest.raises(NotImplementedError, match="WavLM only"):
+    with pytest.raises(NotImplementedError, match="does not train PE-CoPT adapters yet"):
         _run(params, tmp_path)
 
 

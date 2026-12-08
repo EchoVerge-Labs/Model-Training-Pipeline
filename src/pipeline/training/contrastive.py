@@ -406,8 +406,13 @@ def train(
             f"Loaded from: {model_source}"
         )
 
-    # Training method: full_copt (the default) changes nothing; the PE-CoPT methods are
-    # templates and stop here with NotImplementedError until they are implemented.
+    # Training method: full_copt (the default) changes nothing. GC-LoRA can attach to this
+    # encoder (pipeline.pecopt.gc_lora_wav2vec2), but this trainer does not train it yet.
+    if cfg.pecopt.is_parameter_efficient:
+        raise NotImplementedError(
+            f"pecopt.method {cfg.pecopt.method}: the contrastive trainer does not train "
+            "PE-CoPT adapters yet"
+        )
     apply_pecopt(model, cfg.pecopt)
 
     # Full CoPT trains the CNN feature encoder too; pretrain.freeze_feature_encoder: true
