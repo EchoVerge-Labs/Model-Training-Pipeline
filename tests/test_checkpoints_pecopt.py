@@ -71,6 +71,19 @@ def test_ckpt_and_bench_refuse_a_pe_checkpoint_slsb_cannot_load(tmp_path):
     with pytest.raises(SlsbNotFound, match="stem"):
         require_pe_capable(stem, "0.5.1")
     require_pe_capable(stem, "0.5.2")
+    xlsr = _checkpoint(tmp_path / "xlsr")
+    (xlsr / PECOPT_FILE).write_text(
+        json.dumps(
+            {
+                "adapter_file": "gc_lora.safetensors",
+                "lora_b_abs_max": 0.1,
+                "encoder_class": "Wav2Vec2Model",
+            }
+        )
+    )
+    with pytest.raises(SlsbNotFound, match="wav2vec 2.0"):
+        require_pe_capable(xlsr, "0.5.2")
+    require_pe_capable(xlsr, "0.5.3")
     require_pe_capable(plain, "0.5.0")  # full CoPT and HF ids are not affected
     require_pe_capable("microsoft/wavlm-large", "0.5.0")
     stderr = "ok\nSome weights of X were not used when initializing Y: [a]\nfine\n"

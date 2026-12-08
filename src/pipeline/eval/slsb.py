@@ -87,6 +87,9 @@ PE_CAPABLE_SLSB = "0.5.1"
 # The first slsb that also rebuilds a GC-LoRA checkpoint's CNN stem LoRA ("stem": true); 0.5.1
 # refuses such a checkpoint (unexpected tensors).
 STEM_CAPABLE_SLSB = "0.5.2"
+# The first slsb that attaches GC-LoRA to a wav2vec 2.0 encoder (XLS-R, wav2vec2: patch
+# "wav2vec2-out-proj-forward-hook-v1"); older ones know WavLM's patch only and refuse it.
+WAV2VEC2_CAPABLE_SLSB = "0.5.3"
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -114,6 +117,13 @@ def require_pe_capable(upstream, version: str) -> None:
         raise SlsbNotFound(
             f"{upstream} has a CNN stem LoRA, which slsb {version} cannot load. It needs slsb "
             f">= {STEM_CAPABLE_SLSB}."
+        )
+    if record.get("encoder_class") == "Wav2Vec2Model" and _version_tuple(version) < _version_tuple(
+        WAV2VEC2_CAPABLE_SLSB
+    ):
+        raise SlsbNotFound(
+            f"{upstream} has GC-LoRA adapters on a wav2vec 2.0 encoder, which slsb {version} "
+            f"cannot load. It needs slsb >= {WAV2VEC2_CAPABLE_SLSB}."
         )
     if not record.get("lora_b_abs_max"):
         raise SlsbNotFound(

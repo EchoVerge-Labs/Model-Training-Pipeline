@@ -63,11 +63,11 @@ def load_model(model_key: str, params, device, freeze_cnn: bool):
         assert len(quantizer_keys) > 0, "No quantizer weights — wrong checkpoint?"
         print(f"Quantizer keys present: {len(quantizer_keys)} ✓")
         extra = {"quantizer_keys": len(quantizer_keys)}
-        from pipeline.pecopt import apply_pecopt
+        from pipeline.training.contrastive import setup_training_method
 
-        extra["pecopt_injected_layers"] = apply_pecopt(model, params.pretrain.pecopt)
-    if freeze_cnn:
-        model.freeze_feature_encoder()
+        # as the trainer: the CNN switch, then PE-CoPT (which then trains only its adapters)
+        cfg = params.pretrain.model_copy(update={"freeze_feature_encoder": freeze_cnn})
+        extra["pecopt_injected_layers"] = setup_training_method(model, cfg)
     print(describe_feature_encoder(model, MODEL_REGISTRY[model_key]))
     return model.to(device), extra
 

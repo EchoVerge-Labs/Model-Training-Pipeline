@@ -40,8 +40,7 @@ def load_encoder(path: str, device):
     if not record_path.is_file():
         return AutoModel.from_pretrained(path).to(device).eval().requires_grad_(False)
 
-    from pipeline.pecopt import PECoPTConfig, load_encoder_state
-    from pipeline.pecopt.gc_lora import inject_into_model
+    from pipeline.pecopt import PECoPTConfig, apply_pecopt, load_encoder_state
 
     record = json.loads(record_path.read_text())
     config = PECoPTConfig(
@@ -55,7 +54,7 @@ def load_encoder(path: str, device):
         gc_lora_stem=record.get("stem", False),
     )
     encoder = AutoModel.from_pretrained(path)
-    inject_into_model(encoder, config)
+    apply_pecopt(encoder, config)  # gc_lora.py for WavLM, gc_lora_wav2vec2.py for XLS-R
     load_encoder_state(encoder, path)
     return encoder.to(device).eval().requires_grad_(False)
 
