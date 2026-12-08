@@ -604,6 +604,14 @@ class Params(BaseModel):
                 raise ValueError(
                     f"model_key={self.model_key!r} needs pretrain.{', pretrain.'.join(missing)}"
                 )
+            pe = self.pretrain.pecopt
+            if pe.is_parameter_efficient and pe.head_warmup_updates:
+                # the contrastive heads are pretrained and stay frozen: a warm-up would only
+                # hold the adapters still for that many updates
+                raise ValueError(
+                    f"model_key={self.model_key!r}: a PE-CoPT run trains only its adapters, so "
+                    f"pretrain.pecopt.head_warmup_updates must be 0, not {pe.head_warmup_updates}"
+                )
         return self
 
     @classmethod

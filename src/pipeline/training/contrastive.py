@@ -23,6 +23,10 @@ reference script's DataCollator uses) rather than a hand-rolled version:
 `sampled_negative_indices` is supplied (see its forward() docstring --
 "Required input for pre-training"), so negative sampling isn't optional.
 
+PE-CoPT (pretrain.pecopt.method gc_lora, configs/variants/gclora.yaml): GC-LoRA branches
+on every attention output projection train and nothing else (see setup_training_method);
+checkpoints hold the base weights plus gc_lora.safetensors and pecopt.json.
+
 Resuming: checkpoints (model + optimizer + step) are written every
 pretrain.save_every_updates. Relaunching the SAME command after a crash resumes
 automatically from the newest complete checkpoint in pretrain.output_dir; pass
@@ -89,7 +93,8 @@ from pipeline.models.registry import (
     feature_encoder_status,
     get_model_spec,
 )
-from pipeline.pecopt import apply_pecopt
+from pipeline.pecopt import adapter_health, apply_pecopt
+from pipeline.pecopt.gc_lora import find_encoder, is_adapter_key
 from pipeline.training.language_batching import (
     LanguageBatchSource,
     LanguageSchedule,
@@ -98,6 +103,7 @@ from pipeline.training.language_batching import (
     language_curves_header,
     log_languages,
 )
+from pipeline.training.masked_prediction import pe_layers_header, pe_layers_row
 from pipeline.training.regularization import check_loaded, regularization
 
 # ─── Tri-stage LR schedule ──────────────────────────────────────────────
@@ -241,6 +247,120 @@ def multiply_grads(params, c):
             p.grad.data.mul_(c)
 
 
+# ─── PE-CoPT ────────────────────────────────────────────────────────────
+#
+# A PE-CoPT run (pretrain.pecopt.method != full_copt) trains its adapters and nothing else,
+# as the adaptation stage of DRAFT (Fan & Alwan, Interspeech 2022, arXiv 2206.07931) does:
+# the encoder, the quantizer, project_q and project_hid all stay the base model's. So the
+# contrastive targets (the frozen quantizer on the frozen CNN's features; a stem LoRA would
+# move those features) are fixed, and only the adapters can lower the loss, through the
+# encoder's output. The masked-prediction trainer has to train a new head instead, as
+# WavLM's k-means targets come without one.
+#
+# The Gumbel temperature does not change such a run: a hard Gumbel-softmax sample is
+# argmax(logits + noise) whatever the temperature, which only scales the straight-through
+# gradient into the quantizer and the CNN, both frozen. (With a stem LoRA it reaches the
+# stem through the CNN's features.)
+
+
+def setup_training_method(model, cfg, resume_dir: Path | None = None) -> int:
+    """The CNN switch, then the PE-CoPT method. Returns the number of layers PE-CoPT
+    injected into (0 for full CoPT, which changes nothing here).
+
+    The CNN is frozen before anything is injected, so freezing it cannot freeze a stem
+    adapter inside it. PE-CoPT then freezes every parameter but the adapters, and a resumed
+    run gets its trained adapters back from resume_dir (the rest of the model was loaded
+    from it by from_pretrained)."""
+    # Full CoPT trains the CNN feature encoder too; pretrain.freeze_feature_encoder: true
+    # freezes it (transformer-only). Same switch for every model.
+    if cfg.freeze_feature_encoder:
+        model.freeze_feature_encoder()
+    injected = apply_pecopt(model, cfg.pecopt)
+    if not cfg.pecopt.is_parameter_efficient:
+        return injected
+    if injected != model.config.num_hidden_layers:
+        raise RuntimeError(
+            f"{cfg.pecopt.method} was injected into {injected} layers, but the encoder has "
+            f"{model.config.num_hidden_layers}"
+        )
+    for name, p in model.named_parameters():
+        if not is_adapter_key(name):
+            p.requires_grad_(False)
+    frozen = [n for n, p in model.named_parameters() if is_adapter_key(n) and not p.requires_grad]
+    if frozen:
+        raise RuntimeError(f"PE-CoPT adapters are frozen and would never train: {frozen[:3]}")
+    encoder = find_encoder(model)
+    encoder.pecopt_base_model = cfg.base_model  # pecopt.json's base_model, also after a resume
+    if resume_dir is not None:
+        from pipeline.pecopt.gc_lora_wav2vec2 import load_adapters
+
+        load_adapters(encoder, resume_dir)
+    return injected
+
+
+class PECoPTCheckpoint:
+    """What save_checkpoint saves for a PE-CoPT run: the whole Wav2Vec2ForPreTraining
+    without its adapters (the base model's weights), plus the adapters and pecopt.json
+    (pipeline.pecopt.gc_lora_wav2vec2.save_pretrained)."""
+
+    def __init__(self, model):
+        self.model = model
+
+    def save_pretrained(self, save_dir) -> dict:
+        from pipeline.pecopt.gc_lora_wav2vec2 import save_pretrained
+
+        return save_pretrained(self.model, save_dir)
+
+
+def pe_size_params(raw_model, injected: int) -> dict:
+    """MLflow params of a PE-CoPT run: where it injected and how much it trains."""
+    import transformers
+
+    total = sum(p.numel() for p in raw_model.parameters())
+    trainable = sum(p.numel() for p in raw_model.parameters() if p.requires_grad)
+    return {
+        "pecopt_injected_layers": injected,
+        "pecopt_adapter_params": trainable,  # only the adapters train
+        "trainable_params": trainable,
+        "total_params": total,
+        "trainable_fraction": round(trainable / total, 6),
+        "transformers_version": transformers.__version__,
+    }
+
+
+def pe_health_metrics(raw_model, input_values, attention_mask, amp_dtype, use_amp) -> dict:
+    """Adapter health at a log step, as the masked-prediction trainer logs it: the
+    branch/W_o output ratio and conv spread of the latest (masked) training forward, then
+    from the same micro-batch without SSL masking (eval mode: every layer runs) the conv
+    spread the adapters see downstream and each layer's delta ratio. The unmasked forward
+    must run every layer's hook once (a tripwire for the out_proj hook not being called)."""
+    from pipeline.pecopt.gc_lora_wav2vec2 import hook_calls
+
+    encoder = raw_model.wav2vec2
+    metrics = {f"train/{k}": round(v, 6) for k, v in adapter_health(encoder).items()}
+    before = hook_calls(encoder)
+    was_training = raw_model.training
+    raw_model.eval()  # no dropout or LayerDrop, so every layer reports
+    with (
+        torch.no_grad(),
+        torch.autocast(device_type=input_values.device.type, dtype=amp_dtype, enabled=use_amp),
+    ):
+        encoder(input_values, attention_mask=attention_mask)
+    raw_model.train(was_training)
+    missed = [i for i, (a, b) in enumerate(zip(hook_calls(encoder), before)) if a != b + 1]
+    if missed:
+        raise RuntimeError(f"GC-LoRA's out_proj hook did not run once in layers {missed}")
+    unmasked = adapter_health(encoder, per_layer=True)
+    if "gc_lora_conv_std" in unmasked:  # not in the LoRA-Output control
+        metrics["train/gc_lora_conv_std_unmasked"] = round(unmasked["gc_lora_conv_std"], 6)
+    for key, value in unmasked.items():
+        if key.startswith("adapter_delta_ratio/layer_"):
+            metrics[f"train/{key.replace('adapter_delta_ratio', 'delta_ratio_unmasked')}"] = round(
+                value, 6
+            )
+    return metrics
+
+
 # ─── Checkpointing and resume ──────────────────────────────────────────
 #
 # A checkpoint is a directory checkpoint-<step>/ holding the model
@@ -331,7 +451,15 @@ def train(
         for stale in output_dir.glob("checkpoint-*.tmp"):  # a save that never finished
             shutil.rmtree(stale, ignore_errors=True)
 
-    resume = find_resume(resume_from, output_dir, device, auto_resume, with_head=False)
+    pe = cfg.pecopt
+    resume = find_resume(
+        resume_from,
+        output_dir,
+        device,
+        auto_resume,
+        with_head=False,
+        parameter_efficient=pe.is_parameter_efficient,
+    )
     resume_step = int(resume[1]["global_step"]) if resume else 0
     if world_size > 1:
         _assert_ranks_agree_on_resume(resume_step if resume else -1, device)
@@ -406,20 +534,15 @@ def train(
             f"Loaded from: {model_source}"
         )
 
-    # Training method: full_copt (the default) changes nothing. GC-LoRA can attach to this
-    # encoder (pipeline.pecopt.gc_lora_wav2vec2), but this trainer does not train it yet.
-    if cfg.pecopt.is_parameter_efficient:
-        raise NotImplementedError(
-            f"pecopt.method {cfg.pecopt.method}: the contrastive trainer does not train "
-            "PE-CoPT adapters yet"
-        )
-    apply_pecopt(model, cfg.pecopt)
-
-    # Full CoPT trains the CNN feature encoder too; pretrain.freeze_feature_encoder: true
-    # freezes it (transformer-only). Same switch for every model.
-    if cfg.freeze_feature_encoder:
-        model.freeze_feature_encoder()
+    # The CNN switch, then the training method: full_copt (the default) changes nothing;
+    # PE-CoPT injects its adapters and trains only them (setup_training_method).
+    injected = setup_training_method(model, cfg, resume[0] if resume else None)
     if is_main:
+        if pe.is_parameter_efficient:
+            print(
+                f"PE-CoPT: {pe.method} injected into {injected} layers; only the adapters "
+                f"train (encoder, quantizer, project_q, project_hid frozen)"
+            )
         trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
         total = sum(p.numel() for p in model.parameters())
         print(f"Parameters: {total / 1e6:.1f}M total, {trainable / 1e6:.1f}M trainable")
@@ -433,6 +556,8 @@ def train(
     # Unwrap for accessing config/methods not proxied by DDP (mask/negative
     # sampling helpers, save_pretrained, set_gumbel_temperature)
     raw_model = model.module if hasattr(model, "module") else model
+    # what checkpoints save: a PE-CoPT run's adapters go to their own file, with pecopt.json
+    to_save = PECoPTCheckpoint(raw_model) if pe.is_parameter_efficient else raw_model
 
     # ── Feature extractor (saved with checkpoints; its do_normalize flag decides
     #    whether utterances are normalised, exactly as the base model expects) ──
@@ -442,12 +567,16 @@ def train(
         print(f"Waveform normalisation (do_normalize): {normalize}")
 
     # ── Optimizer ──
+    # PE-CoPT: the adapters' own peak LR and weight decay (pecopt.adapter_lr /
+    # adapter_weight_decay) on the same tri-stage schedule. Nothing else trains, so there is
+    # no head group and no head warm-up (the schema refuses pecopt.head_warmup_updates > 0).
+    peak_lr = pe.adapter_lr if pe.is_parameter_efficient else cfg.peak_lr
     optimizer = torch.optim.AdamW(
         [p for p in model.parameters() if p.requires_grad],
-        lr=cfg.peak_lr,
+        lr=peak_lr,
         betas=tuple(cfg.adam_betas),
         eps=cfg.adam_eps,
-        weight_decay=cfg.weight_decay,
+        weight_decay=pe.adapter_weight_decay if pe.is_parameter_efficient else cfg.weight_decay,
     )
     if resume:
         try:
@@ -455,7 +584,7 @@ def train(
         except ValueError as e:
             raise RuntimeError(
                 f"cannot restore the optimizer from {resume[0]}: {e} -- do "
-                f"freeze_feature_encoder or the model differ from when it was saved?"
+                f"freeze_feature_encoder, pecopt or the model differ from when it was saved?"
             ) from e
         if is_main:
             saved_temp = resume[1].get("gumbel_temperature")
@@ -531,6 +660,7 @@ def train(
                     "normalize": normalize,
                     **nondefault_method_params(cfg),
                     **language_batching_params(lb),
+                    **(pe_size_params(raw_model, injected) if pe.is_parameter_efficient else {}),
                 }
                 mlflow_logger = start_training_run(params, config_path, resume_step, run_params)
                 if mlflow_logger is not None:
@@ -565,8 +695,12 @@ def train(
     # CSV for loss curves (kept across a resume, see prepare_curves)
     curves_path = reports_dir / "pretrain_curves.csv"
     lang_curves_path = reports_dir / "pretrain_language_curves.csv"
+    # PE-CoPT: each layer's adapter delta ratio, for plots without DagsHub
+    pe_layers_path = reports_dir / "pretrain_pe_layers.csv"
     if is_main:
         prepare_curves(curves_path, resume_step, CURVES_HEADER)
+        if pe.is_parameter_efficient:
+            prepare_curves(pe_layers_path, resume_step, pe_layers_header(injected))
         if homogeneous:
             prepare_curves(lang_curves_path, resume_step, language_curves_header(lb.languages))
 
@@ -708,7 +842,7 @@ def train(
         # LR schedule
         lr = get_tri_stage_lr(
             global_step,
-            cfg.peak_lr,
+            peak_lr,
             cfg.warmup_updates,
             cfg.hold_ratio,
             cfg.max_updates,
@@ -768,6 +902,13 @@ def train(
                     log_languages(tracker, update_language, global_step, lang_curves_path)
                 )
 
+            if pe.is_parameter_efficient:
+                metrics.update(
+                    pe_health_metrics(raw_model, input_values, attention_mask, amp_dtype, use_amp)
+                )
+                with open(pe_layers_path, "a") as f:
+                    f.write(pe_layers_row(global_step, metrics, injected) + "\n")
+
             if mlflow_logger:
                 mlflow_logger.log_metrics(metrics, step=global_step)
 
@@ -808,7 +949,7 @@ def train(
         # ── Checkpointing ──
         if is_main and global_step % cfg.save_every_updates == 0:
             ckpt_dir = save_checkpoint(
-                raw_model,
+                to_save,
                 feature_extractor,
                 optimizer,
                 global_step,
@@ -821,7 +962,7 @@ def train(
 
     # ── Final save ──
     if is_main:
-        raw_model.save_pretrained(output_dir)
+        to_save.save_pretrained(output_dir)
         feature_extractor.save_pretrained(output_dir)
 
         # Final metrics

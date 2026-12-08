@@ -53,6 +53,13 @@ pretrain:
   keep_last_n_checkpoints: 5
   milestone_checkpoints: [4500, 9000, 13500]   # 10, 20, 30 passes
 
+  # PE-CoPT (configs/variants/gclora.yaml) trains only its adapters: the contrastive heads
+  # are pretrained and stay frozen, so there is no head to warm up. The other pecopt
+  # settings are the defaults (pipeline.pecopt.config). A full-CoPT run's fingerprint leaves
+  # this field out, so it changes no existing run.
+  pecopt:
+    head_warmup_updates: 0
+
   # Waveform normalisation is not a setting: it follows base_model's do_normalize
   # (true for XLS-R), as on the HuBERT-Large / WavLM-Large branches. The first run,
   # models/xlsr300m-si-ta-200h, predates that and trained on raw audio.
