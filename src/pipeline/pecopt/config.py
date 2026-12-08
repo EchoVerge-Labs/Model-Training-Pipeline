@@ -2,8 +2,9 @@
 
 `method` names the training approach. `full_copt` is the default: every weight trains
 (except the CNN, per pretrain.freeze_feature_encoder). `gc_lora` freezes the encoder and
-trains GC-LoRA branches on every attention output projection (WavLM; docs/gc-lora.md);
-`residual_adapter` and `lora` are templates, not implemented yet (see the stub modules).
+trains GC-LoRA branches on every attention output projection (WavLM, XLS-R / wav2vec2;
+docs/gc-lora.md); `residual_adapter` and `lora` are templates, not implemented yet (see the
+stub modules).
 
 Pure pydantic, so the schema can use it without importing torch.
 """

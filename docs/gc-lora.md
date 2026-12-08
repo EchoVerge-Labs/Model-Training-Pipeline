@@ -4,8 +4,8 @@ GC-LoRA (gated convolutional LoRA, [arXiv 2606.10464](https://arxiv.org/abs/2606
 code [balaji1312/gc_lora](https://github.com/balaji1312/gc_lora)) is the first
 parameter-efficient method of `pretrain.pecopt`. Instead of updating every transformer weight
 (full CoPT), the run freezes the whole encoder and trains small branches inside it, plus the
-masked-prediction head. Supported for **WavLM** (masked-prediction trainer); XLS-R / wav2vec2
-come later.
+masked-prediction head. Supported for **WavLM** (masked-prediction trainer) and for
+**XLS-R / wav2vec2** (contrastive trainer; see [XLS-R and wav2vec2](#xls-r-and-wav2vec2)).
 
 ## Where the branches sit
 
@@ -59,7 +59,9 @@ Frozen: the CNN, the feature projection, the positional convolution, the [MASK] 
 every transformer weight.
 
 Code: `src/pipeline/pecopt/gc_lora.py` (module, WavLM attention patch, save/load);
-settings: `src/pipeline/pecopt/config.py`.
+`src/pipeline/pecopt/gc_lora_wav2vec2.py` (XLS-R / wav2vec2 hooks, save/load); settings:
+`src/pipeline/pecopt/config.py`. (This table is WavLM's; XLS-R trains the adapters alone,
+see below.)
 
 ## Training schedule
 
@@ -89,6 +91,36 @@ Steps 2-4 are optional: the first comparison goes straight from the smoke run to
 at the default `adapter_lr` (6e-5), judged at about 1,500 updates from its curves. If the pilots run, the chosen LR becomes the default
 between steps 3 and 5, so the main run stays untagged. Compare the main run with the frozen
 WavLM-Large row and the joint full-CoPT runs (CNN frozen and CNN trained).
+
+## XLS-R and wav2vec2
+
+`make train MODEL=xlsr VARIANT=configs/variants/gclora.yaml` (run
+`xlsr300m-gclora-si-ta-200h-v2`) trains the same branch, at the same place, with the same
+settings and `adapter_lr` as the WavLM run. What differs:
+
+- **How it attaches.** Wav2Vec2Attention calls `out_proj` as a module, so a forward hook on
+  `out_proj` adds the branch and no attention code is copied; a pre-hook on the encoder keeps
+  the frame mask (`src/pipeline/pecopt/gc_lora_wav2vec2.py`, patch
+  `wav2vec2-out-proj-forward-hook-v1`). WavLM keeps its attention patch in `gc_lora.py`,
+  which XLS-R does not touch; `pipeline.pecopt` picks the module by encoder class.
+- **Only the adapters train: 404,160 parameters (0.13 % of 317.8M).** The quantizer,
+  project_q and project_hid are pretrained, so they stay frozen with the encoder, as in
+  DRAFT's adaptation stage (arXiv 2206.07931). The contrastive targets are then fixed (the
+  frozen quantizer on the frozen CNN), and only the adapters can lower the loss. With the
+  stem ablation (`gclora-stem.yaml`): + 94,288 (the same CNN as WavLM's).
+- **No head warm-up.** There is no new head, so `head_warmup_updates` is 0 in
+  `params-xlsr.yaml` / `params-wav2vec2.yaml` (the schema refuses more) and the adapters
+  start at update 0; `head_lr` is unused.
+- **The Gumbel temperature does nothing** without a stem: a hard Gumbel-softmax sample is
+  argmax(logits + noise) at any temperature, and the temperature only scales the gradient
+  into the frozen quantizer and CNN. `gumbel05.yaml` on top would only rename the run.
+- **Checkpoints** hold the whole Wav2Vec2ForPreTraining (quantizer and heads included, all
+  bit-identical to `facebook/wav2vec2-xls-r-300m`), plus `gc_lora.safetensors` with keys
+  relative to the Wav2Vec2Model (what a downstream `AutoModel.from_pretrained` builds) and
+  `pecopt.json`. A resume loads the adapters back after `from_pretrained`.
+- **Benchmarking needs slsb >= 0.5.3**, the first that attaches the wav2vec2 hooks;
+  ckpt/bench refuse an older one. `benchmark.slsb_version` is still 0.5.2 in the params
+  files, so it has to move to 0.5.3 before such a checkpoint can be scored.
 
 ## Checkpoints
 

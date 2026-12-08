@@ -416,7 +416,7 @@ more with `VARIANT=` (comma-separated), and the run's name follows:
 |---|---|---|
 | `cnn.yaml` | the CNN feature encoder trains (full CoPT) | `…-cnn` |
 | `homog.yaml` | language-homogeneous updates | `…-homog` |
-| `gclora.yaml` | PE-CoPT with GC-LoRA on every W_o, CNN frozen (WavLM; see [docs/gc-lora.md](docs/gc-lora.md)) | method slot |
+| `gclora.yaml` | PE-CoPT with GC-LoRA on every W_o, CNN frozen (WavLM, XLS-R, wav2vec2; see [docs/gc-lora.md](docs/gc-lora.md)) | method slot |
 | `gclora-*.yaml` | GC-LoRA pilots, head-only reference, LoRA-Output control, CNN stem LoRA ablation, smoke | `…-u1500-v2-lr6e-5`, `…-v2-loraout`, `…-v2-stem`, … |
 | `adapter.yaml`, `lora.yaml` | other PE-CoPT methods (templates, not implemented yet) | method slot |
 | `smoke-1h.yaml` | 1 h selection, 68 updates, ER-only benchmark, the 200 h k-means; tag `smoke` | `…-si-ta-1h-v2-smoke` |
@@ -659,7 +659,7 @@ src/pipeline/
     contrastive.py             XLS-R / wav2vec2
     masked_model.py            backbone + linear cluster-id head
     language_batching.py       language-homogeneous updates (homog)
-  pecopt/                   full_copt (default), GC-LoRA (gc_lora.py), adapter / LoRA templates
+  pecopt/                   full_copt (default), GC-LoRA (gc_lora.py; gc_lora_wav2vec2.py for XLS-R), adapter / LoRA templates
   data/                     snapshot_catalog / drive_index / select / materialise / shard
   labels/                   fit_kmeans / assign_cluster_labels / layer_features (k-means targets)
   eval/                     select_checkpoint / benchmark (+ slsb.py) / report / layer_drift
