@@ -1,0 +1,32 @@
+{
+  "labels": {
+    "path": "data/labels/wavlm-large-L18-k500-si-ta-200h-on-si-ta-1h-smoke.jsonl.gz",
+    "sha256": "49017b3a3b399b08f6cd3517c8360090e852a86e2b89f493a57473a3cbdf889f",
+    "cuts": 181,
+    "empty_cuts": 0
+  },
+  "shards": {
+    "dir": "data/shars/si-ta-1h-smoke",
+    "data_id": "si-ta-1h-smoke",
+    "cuts_sha256": "6e84a818aaa2c01210f498fdac1bca2d50bce8f023a850eeb4bdf6ecb8cf2629",
+    "manifest_sha256": "fd1707bb104c888ef3f416bc738486bce99c434bf5b1c80657f20a70fa0adaf7"
+  },
+  "kmeans": {
+    "path": "models/kmeans/wavlm-large-L18-k500-si-ta-200h.joblib",
+    "sha256": "a8ac956f66795337775af7380910347f9edb802f11ba1ca016423656b986fdeb",
+    "fitted_on": {
+      "dir": "data/shars/si-ta-200h",
+      "data_id": "si-ta-200h",
+      "cuts_sha256": "5948c50a0a1c5aef140954efd37b4ba31dc0e241331c9f2383ff8d77114b8f05",
+      "manifest_sha256": "541844a6b73c563f55a44631b004a0fbfff211f7e93901d696e8d270846b205a"
+    }
+  },
+  "base_model": "microsoft/wavlm-large",
+  "layer": 18,
+  "code": {
+    "commit": "b0c1001b524b3d2b9c761c6247214047e8f251b0",
+    "dirty": false,
+    "changed": []
+  },
+  "made_at": "2026-12-03T23:28:20Z"
+}

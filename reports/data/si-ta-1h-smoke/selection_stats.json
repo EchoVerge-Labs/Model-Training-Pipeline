@@ -1,0 +1,38 @@
+{
+  "target_hours": 1.0,
+  "realised_train_hours": 1.03,
+  "realised_holdout_hours": 0.25,
+  "shortfall_pct": -2.7,
+  "train_segments": 146,
+  "holdout_segments": 38,
+  "candidate_segments": 31163,
+  "longest_train_segment_seconds": 228.6,
+  "cleaning": {
+    "to_train_rows": 33307,
+    "exact_duplicates_removed": 996,
+    "unresolved": {
+      "ambiguous": 1148,
+      "no_match": 0,
+      "duplicate_path": 0
+    },
+    "blocklist": {
+      "path": "data/catalog/eval_contamination_blocklist.txt",
+      "found": false,
+      "channels": 0
+    }
+  },
+  "train_channels": 36,
+  "holdout_channels": 3,
+  "channel_overlap": 0,
+  "hours_by_language": {
+    "sinhala": 0.52,
+    "tamil": 0.51
+  },
+  "hours_by_genre": {
+    "drama": 0.27,
+    "news": 0.25,
+    "podcast_or_discussion": 0.25,
+    "political_speech": 0.2,
+    "vlog": 0.06
+  }
+}

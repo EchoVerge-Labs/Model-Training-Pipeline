@@ -1,0 +1,22 @@
+{
+  "data_id": "si-ta-1h-smoke",
+  "fingerprint": "6cbbf350504a5cfc",
+  "select": {
+    "seed": 1337,
+    "target_hours": 1.0,
+    "language_mix": {
+      "sinhala": 0.5,
+      "tamil": 0.5
+    },
+    "min_segment_seconds": 3.0,
+    "max_segment_seconds": 900.0,
+    "max_hours_per_channel": 0.25,
+    "holdout_hours": 0.2,
+    "exclude_channels_file": "data/catalog/eval_contamination_blocklist.txt"
+  },
+  "catalog_sha256": "fa5a8f168b55507bc1519d36ffd9fc8c5d1c459b9357bbc9eb98a2daf65a6f65",
+  "manifests": {
+    "train.jsonl": "fd1707bb104c888ef3f416bc738486bce99c434bf5b1c80657f20a70fa0adaf7",
+    "dev.jsonl": "a1d01e8720ba7052450352eccf92e2175afccf0ff7d80ed29b32017040b6fbe4"
+  }
+}
