@@ -1,0 +1,1250 @@
+{
+  "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+  "families": [
+    "asr",
+    "sid",
+    "er",
+    "sd",
+    "asv",
+    "ic"
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "protocol": "v0.5",
+  "slsb_version": "0.5.0",
+  "slsb_commit": "681129e6b430bef057e08f07fd4f47fe1391142d",
+  "layer_norm": true,
+  "params": {
+    "upstream": {
+      "layer_norm": true
+    },
+    "utterance": {
+      "batch_size": 32,
+      "lr_grid": [
+        0.01,
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 200,
+      "patience": 20
+    },
+    "asr": {
+      "hidden_size": 1024,
+      "rnn_layers": 2,
+      "dropout": 0.2,
+      "max_items": 32,
+      "max_frames": 12000,
+      "grad_clip": 1.0,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 60,
+      "patience": 8
+    },
+    "sd": {
+      "head": "stats",
+      "embedding_size": 256,
+      "margin": 0.4,
+      "scale": 30.0,
+      "window_seconds": 1.5,
+      "hop_seconds": 0.75,
+      "min_train_seconds": 1.0,
+      "batch_size": 64,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 30,
+      "patience": 5,
+      "collar": 0.25,
+      "thresholds": {
+        "start": 0.05,
+        "stop": 1.0,
+        "num": 20
+      },
+      "layer_mix": {
+        "batch_size": 32,
+        "lr_grid": [
+          0.001
+        ],
+        "max_epochs": 100,
+        "patience": 10
+      }
+    },
+    "asv": {
+      "head": "stats",
+      "embedding_size": 256,
+      "margin": 0.4,
+      "scale": 30.0,
+      "crop_frames": 200,
+      "batch_size": 64,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 40,
+      "patience": 6,
+      "layer_mix_clips_per_speaker": 30,
+      "layer_mix": {
+        "batch_size": 32,
+        "lr_grid": [
+          0.001
+        ],
+        "max_epochs": 100,
+        "patience": 10
+      }
+    }
+  },
+  "results": [
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.6106366459627329,
+        "cer": 0.15369196948144317
+      },
+      "perf": {
+        "train_seconds": 1134.947603225708,
+        "peak_gpu_gb": 5.827771392,
+        "feature_seconds": 125.03375339508057
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 12,
+        "dev_cer": 0.16368853528107474
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.609083850931677,
+        "cer": 0.1516875727402043
+      },
+      "perf": {
+        "train_seconds": 594.597491979599,
+        "peak_gpu_gb": 5.489747968,
+        "feature_seconds": 125.03375339508057
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 18,
+        "dev_cer": 0.16642754662840745
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.5811335403726708,
+        "cer": 0.14489848700375016
+      },
+      "perf": {
+        "train_seconds": 563.7026653289795,
+        "peak_gpu_gb": 5.49091584,
+        "feature_seconds": 125.03375339508057
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 16,
+        "dev_cer": 0.16342767705751923
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.7640625,
+        "cer": 0.26713786936898576
+      },
+      "perf": {
+        "train_seconds": 771.7313032150269,
+        "peak_gpu_gb": 5.913906688,
+        "feature_seconds": 55.72427034378052
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 21,
+        "dev_cer": 0.2432355454286528
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.749375,
+        "cer": 0.26288001362513835
+      },
+      "perf": {
+        "train_seconds": 296.97463178634644,
+        "peak_gpu_gb": 5.576858112,
+        "feature_seconds": 55.72427034378052
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 22,
+        "dev_cer": 0.23511819994303618
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.765625,
+        "cer": 0.2653495699565699
+      },
+      "perf": {
+        "train_seconds": 337.45798420906067,
+        "peak_gpu_gb": 5.577297408,
+        "feature_seconds": 55.72427034378052
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 26,
+        "dev_cer": 0.24052976360011394
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.1675238600212089
+      },
+      "perf": {
+        "train_seconds": 123.90141105651855,
+        "peak_gpu_gb": 1.477046272,
+        "feature_seconds": 2098.311871767044
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 7,
+        "dev_eer": 0.09777777777777777,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0093,
+          0.0462,
+          0.0719,
+          0.1384,
+          0.1533,
+          0.1448,
+          0.1554,
+          0.1051,
+          0.0256,
+          0.0229,
+          0.0123,
+          0.0082,
+          0.0074,
+          0.0077,
+          0.0081,
+          0.0082,
+          0.0083,
+          0.0084,
+          0.0084,
+          0.0083,
+          0.0083,
+          0.0081,
+          0.0081,
+          0.0085,
+          0.0088
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.14117179215270415
+      },
+      "perf": {
+        "train_seconds": 70.15384602546692,
+        "peak_gpu_gb": 1.477046272,
+        "feature_seconds": 2098.311871767044
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 11,
+        "dev_eer": 0.09666666666666666,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0093,
+          0.0462,
+          0.0719,
+          0.1384,
+          0.1533,
+          0.1448,
+          0.1554,
+          0.1051,
+          0.0256,
+          0.0229,
+          0.0123,
+          0.0082,
+          0.0074,
+          0.0077,
+          0.0081,
+          0.0082,
+          0.0083,
+          0.0084,
+          0.0084,
+          0.0083,
+          0.0083,
+          0.0081,
+          0.0081,
+          0.0085,
+          0.0088
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.1483032873806999
+      },
+      "perf": {
+        "train_seconds": 44.78279662132263,
+        "peak_gpu_gb": 1.481406464,
+        "feature_seconds": 2098.311871767044
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 5,
+        "dev_eer": 0.09999999999999999,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0093,
+          0.0462,
+          0.0719,
+          0.1384,
+          0.1533,
+          0.1448,
+          0.1554,
+          0.1051,
+          0.0256,
+          0.0229,
+          0.0123,
+          0.0082,
+          0.0074,
+          0.0077,
+          0.0081,
+          0.0082,
+          0.0083,
+          0.0084,
+          0.0084,
+          0.0083,
+          0.0083,
+          0.0081,
+          0.0081,
+          0.0085,
+          0.0088
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.3840089900168694,
+        "macro_f1": 0.3753674501691038
+      },
+      "perf": {
+        "train_seconds": 30.461636304855347,
+        "peak_gpu_gb": 1.472905216,
+        "feature_seconds": 20.807934999465942
+      },
+      "details": {
+        "fold_accuracy": [
+          0.4086,
+          0.2745,
+          0.3416,
+          0.4477,
+          0.4477
+        ],
+        "fold_accuracy_std": 0.06708402974008176,
+        "fold_lr": [
+          0.001,
+          0.01,
+          0.001,
+          0.001,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.4053482939750663,
+        "macro_f1": 0.3889974434158637
+      },
+      "perf": {
+        "train_seconds": 5.916781902313232,
+        "peak_gpu_gb": 1.472862208,
+        "feature_seconds": 20.807934999465942
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3925,
+          0.3284,
+          0.3465,
+          0.4709,
+          0.4884
+        ],
+        "fold_accuracy_std": 0.06439715698315453,
+        "fold_lr": [
+          0.001,
+          0.01,
+          0.001,
+          0.001,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.38453206050493394,
+        "macro_f1": 0.3655887975688106
+      },
+      "perf": {
+        "train_seconds": 7.440293312072754,
+        "peak_gpu_gb": 1.472862208,
+        "feature_seconds": 20.807934999465942
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3925,
+          0.2941,
+          0.3465,
+          0.4651,
+          0.4244
+        ],
+        "fold_accuracy_std": 0.059609365345976134,
+        "fold_lr": [
+          0.001,
+          0.01,
+          0.001,
+          0.001,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9302265830571196,
+        "macro_f1": 0.8807474626944669
+      },
+      "perf": {
+        "train_seconds": 235.70228266716003,
+        "peak_gpu_gb": 2.106027008,
+        "feature_seconds": 194.6767613887787
+      },
+      "details": {
+        "fold_accuracy": [
+          0.994,
+          0.8648,
+          0.8738,
+          0.9827,
+          0.9358
+        ],
+        "fold_accuracy_std": 0.05351635742852589,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9319677988427024,
+        "macro_f1": 0.8839126268942806
+      },
+      "perf": {
+        "train_seconds": 33.7517945766449,
+        "peak_gpu_gb": 2.105975808,
+        "feature_seconds": 194.6767613887787
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9963,
+          0.8648,
+          0.8726,
+          0.9802,
+          0.9459
+        ],
+        "fold_accuracy_std": 0.05420085787986854,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9236632713528007,
+        "macro_f1": 0.8713860597627185
+      },
+      "perf": {
+        "train_seconds": 54.74318051338196,
+        "peak_gpu_gb": 2.105975808,
+        "feature_seconds": 194.6767613887787
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9948,
+          0.8376,
+          0.8738,
+          0.9734,
+          0.9387
+        ],
+        "fold_accuracy_std": 0.05940844071680055,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6800989085289288,
+        "macro_f1": 0.5448917080430142
+      },
+      "perf": {
+        "train_seconds": 12.25805926322937,
+        "peak_gpu_gb": 1.401526272,
+        "feature_seconds": 12.121931791305542
+      },
+      "details": {
+        "fold_accuracy": [
+          0.7692,
+          0.7067,
+          0.7529,
+          0.5165,
+          0.6552
+        ],
+        "fold_accuracy_std": 0.09093696390083762,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6881013752981299,
+        "macro_f1": 0.5543947948645288
+      },
+      "perf": {
+        "train_seconds": 2.8012948036193848,
+        "peak_gpu_gb": 1.401475072,
+        "feature_seconds": 12.121931791305542
+      },
+      "details": {
+        "fold_accuracy": [
+          0.7912,
+          0.72,
+          0.7294,
+          0.5275,
+          0.6724
+        ],
+        "fold_accuracy_std": 0.08877267229903628,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6827549948361307,
+        "macro_f1": 0.5410421541443116
+      },
+      "perf": {
+        "train_seconds": 2.3349449634552,
+        "peak_gpu_gb": 1.401475072,
+        "feature_seconds": 12.121931791305542
+      },
+      "details": {
+        "fold_accuracy": [
+          0.7253,
+          0.7067,
+          0.7647,
+          0.5275,
+          0.6897
+        ],
+        "fold_accuracy_std": 0.08155476762547567,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.4451962749288538,
+        "macro_f1": 0.42401414003038773
+      },
+      "perf": {
+        "train_seconds": 52.52632212638855,
+        "peak_gpu_gb": 1.532099584,
+        "feature_seconds": 64.58579874038696
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3061,
+          0.4536,
+          0.4364,
+          0.5,
+          0.5298
+        ],
+        "fold_accuracy_std": 0.07701246804465178,
+        "fold_lr": [
+          0.001,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.40882138719809796,
+        "macro_f1": 0.39022102533345837
+      },
+      "perf": {
+        "train_seconds": 10.263264894485474,
+        "peak_gpu_gb": 1.531966464,
+        "feature_seconds": 64.58579874038696
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3231,
+          0.4536,
+          0.4192,
+          0.4692,
+          0.3789
+        ],
+        "fold_accuracy_std": 0.05290183954159258,
+        "fold_lr": [
+          0.001,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.4195523261519951,
+        "macro_f1": 0.40246831478655026
+      },
+      "perf": {
+        "train_seconds": 20.069546222686768,
+        "peak_gpu_gb": 1.531966464,
+        "feature_seconds": 64.58579874038696
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3265,
+          0.4399,
+          0.4192,
+          0.4349,
+          0.4772
+        ],
+        "fold_accuracy_std": 0.05024858942577013,
+        "fold_lr": [
+          0.001,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 0,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.07979363986957762
+      },
+      "perf": {
+        "train_seconds": 485.6748204231262,
+        "peak_gpu_gb": 1.5703168,
+        "feature_seconds": 917.9897880554199
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 6,
+        "threshold": 0.44999999999999996,
+        "dev_der": 0.04180953590989784,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.07031846791766082,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0091,
+          0.0655,
+          0.0888,
+          0.1708,
+          0.1812,
+          0.1465,
+          0.1356,
+          0.0626,
+          0.0115,
+          0.0116,
+          0.008,
+          0.0067,
+          0.0067,
+          0.0073,
+          0.0077,
+          0.0079,
+          0.008,
+          0.0081,
+          0.0081,
+          0.008,
+          0.008,
+          0.0078,
+          0.0078,
+          0.0082,
+          0.0084
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 1,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.05431436814564615
+      },
+      "perf": {
+        "train_seconds": 194.961430311203,
+        "peak_gpu_gb": 1.572358656,
+        "feature_seconds": 917.9897880554199
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 9,
+        "threshold": 0.44999999999999996,
+        "dev_der": 0.044540115104505326,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.04483919619372934,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0091,
+          0.0655,
+          0.0888,
+          0.1708,
+          0.1812,
+          0.1465,
+          0.1356,
+          0.0626,
+          0.0115,
+          0.0116,
+          0.008,
+          0.0067,
+          0.0067,
+          0.0073,
+          0.0077,
+          0.0079,
+          0.008,
+          0.0081,
+          0.0081,
+          0.008,
+          0.008,
+          0.0078,
+          0.0078,
+          0.0082,
+          0.0084
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 2,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.06526615357254612
+      },
+      "perf": {
+        "train_seconds": 125.26438045501709,
+        "peak_gpu_gb": 1.576749568,
+        "feature_seconds": 917.9897880554199
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 4,
+        "threshold": 0.44999999999999996,
+        "dev_der": 0.04270126157187403,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.05579098162062931,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0091,
+          0.0655,
+          0.0888,
+          0.1708,
+          0.1812,
+          0.1465,
+          0.1356,
+          0.0626,
+          0.0115,
+          0.0116,
+          0.008,
+          0.0067,
+          0.0067,
+          0.0073,
+          0.0077,
+          0.0079,
+          0.008,
+          0.0081,
+          0.0081,
+          0.008,
+          0.008,
+          0.0078,
+          0.0078,
+          0.0082,
+          0.0084
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 0,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.05328870962261695
+      },
+      "perf": {
+        "train_seconds": 485.6748204231262,
+        "peak_gpu_gb": 1.556795904,
+        "feature_seconds": 1.1444091796875e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 6,
+        "threshold": 0.3,
+        "dev_der": 0.04582352087011312,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.044402175047701366,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0091,
+          0.0655,
+          0.0888,
+          0.1708,
+          0.1812,
+          0.1465,
+          0.1356,
+          0.0626,
+          0.0115,
+          0.0116,
+          0.008,
+          0.0067,
+          0.0067,
+          0.0073,
+          0.0077,
+          0.0079,
+          0.008,
+          0.0081,
+          0.0081,
+          0.008,
+          0.008,
+          0.0078,
+          0.0078,
+          0.0082,
+          0.0084
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 1,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.02310343430092639
+      },
+      "perf": {
+        "train_seconds": 194.961430311203,
+        "peak_gpu_gb": 1.556795904,
+        "feature_seconds": 1.1444091796875e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 9,
+        "threshold": 0.35,
+        "dev_der": 0.05113835491256402,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.014216899726010809,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0091,
+          0.0655,
+          0.0888,
+          0.1708,
+          0.1812,
+          0.1465,
+          0.1356,
+          0.0626,
+          0.0115,
+          0.0116,
+          0.008,
+          0.0067,
+          0.0067,
+          0.0073,
+          0.0077,
+          0.0079,
+          0.008,
+          0.0081,
+          0.0081,
+          0.008,
+          0.008,
+          0.0078,
+          0.0078,
+          0.0082,
+          0.0084
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 2,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.025212492073635302
+      },
+      "perf": {
+        "train_seconds": 125.26438045501709,
+        "peak_gpu_gb": 1.556795904,
+        "feature_seconds": 1.1444091796875e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 4,
+        "threshold": 0.35,
+        "dev_der": 0.06418470030908584,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.01632595749871972,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0091,
+          0.0655,
+          0.0888,
+          0.1708,
+          0.1812,
+          0.1465,
+          0.1356,
+          0.0626,
+          0.0115,
+          0.0116,
+          0.008,
+          0.0067,
+          0.0067,
+          0.0073,
+          0.0077,
+          0.0079,
+          0.008,
+          0.0081,
+          0.0081,
+          0.008,
+          0.008,
+          0.0078,
+          0.0078,
+          0.0082,
+          0.0084
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.8043704474505723,
+        "macro_f1": 0.7754725794327332
+      },
+      "perf": {
+        "train_seconds": 42.72533059120178,
+        "peak_gpu_gb": 1.87491072,
+        "feature_seconds": 571.7719855308533
+      },
+      "details": {
+        "lr": 0.0001,
+        "best_epoch": 144,
+        "dev_accuracy": 0.8359659781287971
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.7991675338189386,
+        "macro_f1": 0.7717220392547925
+      },
+      "perf": {
+        "train_seconds": 20.630820751190186,
+        "peak_gpu_gb": 1.874261504,
+        "feature_seconds": 571.7719855308533
+      },
+      "details": {
+        "lr": 0.0001,
+        "best_epoch": 114,
+        "dev_accuracy": 0.8383961117861483
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-copt-si-ta-200h-cnn-v2/selected",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.7981269510926119,
+        "macro_f1": 0.7738914315077496
+      },
+      "perf": {
+        "train_seconds": 20.495330095291138,
+        "peak_gpu_gb": 1.874261504,
+        "feature_seconds": 571.7719855308533
+      },
+      "details": {
+        "lr": 0.0001,
+        "best_epoch": 111,
+        "dev_accuracy": 0.8359659781287971
+      }
+    }
+  ]
+}
