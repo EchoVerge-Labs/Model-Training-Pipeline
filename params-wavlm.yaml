@@ -76,7 +76,7 @@ benchmark:
   tasks: "asr,sid,er,sd,asv,ic"   # all six families: a leaderboard row covers every task
   seeds: "0,1,2"
   slsb_data_dir: ../SLSB-benchmark/data    # relative to this repo root
-  slsb_version: "0.5.2"   # protocol v0.5; scores from other versions are not comparable
+  slsb_version: "0.5.3"   # protocol v0.5; scores from other versions are not comparable
   # results are logged to the SLSB leaderboard (SLSB-benchmark.mlflow, slsb-<protocol>)
   # Frozen baselines in the results table (make report), by model key: each is that model's
   # base, benchmarked once with `make bench MODEL=<key> FROZEN=1` -> reports/<its name>/bench/.

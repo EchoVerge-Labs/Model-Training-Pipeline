@@ -119,8 +119,7 @@ settings and `adapter_lr` as the WavLM run. What differs:
   relative to the Wav2Vec2Model (what a downstream `AutoModel.from_pretrained` builds) and
   `pecopt.json`. A resume loads the adapters back after `from_pretrained`.
 - **Benchmarking needs slsb >= 0.5.3**, the first that attaches the wav2vec2 hooks;
-  ckpt/bench refuse an older one. `benchmark.slsb_version` is still 0.5.2 in the params
-  files, so it has to move to 0.5.3 before such a checkpoint can be scored.
+  ckpt/bench refuse an older one (the params pin 0.5.3).
 
 ## Checkpoints
 
@@ -134,7 +133,8 @@ pecopt.json                           what they are (method, rank, alpha, norm, 
 
 **`WavLMModel.from_pretrained(<ckpt>)` alone loads the base model**, not the adapted one. The
 pipeline re-injects the branches before loading (`pipeline.pecopt.load_encoder_state`), and so
-does SLSB (`slsb.upstream.pecopt.attach_adapters`; >= 0.5.1, and >= 0.5.2 for a stem), which
+does SLSB (`slsb.upstream.pecopt.attach_adapters`; >= 0.5.1, >= 0.5.2 for a stem, >= 0.5.3
+for XLS-R / wav2vec2), which
 checks the format, the patches, the transformers version (5.17.x, the attention patch copies
 its code) and the adapter file's sha256.
 
@@ -142,7 +142,9 @@ its code) and the adapter file's sha256.
 
 `make ckpt` and `make bench` work as for full CoPT, with two extra checks:
 
-- they need slsb 0.5.2 (`benchmark.slsb_version`; a stem checkpoint cannot load in 0.5.1) and
+- they need slsb 0.5.3 (`benchmark.slsb_version`; a stem checkpoint cannot load in 0.5.1, an
+  XLS-R one not before 0.5.3; the WavLM main run was benchmarked with 0.5.2, the same v0.5
+  protocol) and
   refuse a checkpoint whose adapters are still zero (the head-only run: its scores would be
   the base model's);
 - slsb's results must record `upstream_loader: pecopt:gc_lora:v1` and the checkpoint's

@@ -47,7 +47,7 @@ cd ~/EchoVerge-LABS/Model-Training-Pipeline   # or wherever this server's checko
 git status                       # the branch you mean, and no uncommitted code (training refuses it)
 source .venv/bin/activate        # make train needs `torchrun` from the venv
 set -a; source .env; set +a      # DagsHub login for MLflow (DAGSHUB_USER / DAGSHUB_TOKEN)
-make check-slsb                  # the slsb make ckpt / make bench will run: must say slsb 0.5.0
+make check-slsb                  # the slsb make ckpt / make bench will run: must say slsb 0.5.3
 ```
 
 `make train` and `make phase0` start **real, hours-to-days-long GPU jobs on shared hardware**:
@@ -57,9 +57,9 @@ run them in `tmux`, and check nothing else of this pipeline is running on the GP
 
 ### 1. Once per server: install
 
-See [Setup](#setup): the venv, `make setup`, `slsb` from `../SLSB-benchmark` at v0.5.0, and
+See [Setup](#setup): the venv, `make setup`, `slsb` from `../SLSB-benchmark` at v0.5.3, and
 `.env` from `.env.example`. Then `make test` (GPU) and `make lint` should both pass, and
-`make check-slsb` should print `slsb 0.5.0`.
+`make check-slsb` should print `slsb 0.5.3`.
 
 ### 2. Once per server: the training data (data A)
 
@@ -249,7 +249,7 @@ cp .env.example .env              # then fill DAGSHUB_TOKEN, GOOGLE_SHEET_ID,
                                   #           GOOGLE_CLIENT_SECRET_JSON, HF_TOKEN
 ```
 
-> **slsb:** install it from the sibling **`../SLSB-benchmark`** checkout at **v0.5.0**, which is
+> **slsb:** install it from the sibling **`../SLSB-benchmark`** checkout at **v0.5.3**, which is
 > what `make ckpt`/`make bench` use for the CLI, its benchmark data (`benchmark.slsb_data_dir`)
 > and its leaderboard logger (`scripts/log_results.py`). Both look for the `slsb` executable in
 > this order: `SLSB_BIN`, then `../SLSB-benchmark/.venv/bin/slsb`, then `slsb` on `PATH`. If this
