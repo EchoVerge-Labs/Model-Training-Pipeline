@@ -1,0 +1,1142 @@
+{
+  "upstream": "utter-project/mHuBERT-147",
+  "families": [
+    "asr",
+    "sid",
+    "er",
+    "sd",
+    "asv",
+    "ic"
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "protocol": "v0.5",
+  "slsb_version": "0.5.0",
+  "slsb_commit": "681129e6b430bef057e08f07fd4f47fe1391142d",
+  "layer_norm": true,
+  "params": {
+    "upstream": {
+      "layer_norm": true
+    },
+    "utterance": {
+      "batch_size": 32,
+      "lr_grid": [
+        0.01,
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 200,
+      "patience": 20
+    },
+    "asr": {
+      "hidden_size": 1024,
+      "rnn_layers": 2,
+      "dropout": 0.2,
+      "max_items": 32,
+      "max_frames": 12000,
+      "grad_clip": 1.0,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 60,
+      "patience": 8
+    },
+    "sd": {
+      "head": "stats",
+      "embedding_size": 256,
+      "margin": 0.4,
+      "scale": 30.0,
+      "window_seconds": 1.5,
+      "hop_seconds": 0.75,
+      "min_train_seconds": 1.0,
+      "batch_size": 64,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 30,
+      "patience": 5,
+      "collar": 0.25,
+      "thresholds": {
+        "start": 0.05,
+        "stop": 1.0,
+        "num": 20
+      },
+      "layer_mix": {
+        "batch_size": 32,
+        "lr_grid": [
+          0.001
+        ],
+        "max_epochs": 100,
+        "patience": 10
+      }
+    },
+    "asv": {
+      "head": "stats",
+      "embedding_size": 256,
+      "margin": 0.4,
+      "scale": 30.0,
+      "crop_frames": 200,
+      "batch_size": 64,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 40,
+      "patience": 6,
+      "layer_mix_clips_per_speaker": 30,
+      "layer_mix": {
+        "batch_size": 32,
+        "lr_grid": [
+          0.001
+        ],
+        "max_epochs": 100,
+        "patience": 10
+      }
+    }
+  },
+  "results": [
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.656832298136646,
+        "cer": 0.17108496055864478
+      },
+      "perf": {
+        "train_seconds": 932.1590404510498,
+        "peak_gpu_gb": 4.108347392,
+        "feature_seconds": 29.236392736434937
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 13,
+        "dev_cer": 0.1724272857701839
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.6358695652173914,
+        "cer": 0.1672054829949567
+      },
+      "perf": {
+        "train_seconds": 372.54680919647217,
+        "peak_gpu_gb": 3.787957248,
+        "feature_seconds": 29.236392736434937
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 11,
+        "dev_cer": 0.1724272857701839
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.6281055900621118,
+        "cer": 0.1684986421828527
+      },
+      "perf": {
+        "train_seconds": 360.85680866241455,
+        "peak_gpu_gb": 3.787363328,
+        "feature_seconds": 29.236392736434937
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 10,
+        "dev_cer": 0.17620973001173862
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.8,
+        "cer": 0.29613386698458655
+      },
+      "perf": {
+        "train_seconds": 683.4466998577118,
+        "peak_gpu_gb": 4.191099392,
+        "feature_seconds": 12.684777975082397
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 22,
+        "dev_cer": 0.25975505553973227
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.8025,
+        "cer": 0.29106701864940815
+      },
+      "perf": {
+        "train_seconds": 229.92587447166443,
+        "peak_gpu_gb": 3.870232064,
+        "feature_seconds": 12.684777975082397
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 19,
+        "dev_cer": 0.2670179436058103
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.8065625,
+        "cer": 0.2928127395043856
+      },
+      "perf": {
+        "train_seconds": 238.02960062026978,
+        "peak_gpu_gb": 3.870232064,
+        "feature_seconds": 12.684777975082397
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 20,
+        "dev_cer": 0.2661634861862717
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.19019088016967123
+      },
+      "perf": {
+        "train_seconds": 204.3130362033844,
+        "peak_gpu_gb": 0.560520192,
+        "feature_seconds": 356.0363998413086
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 24,
+        "dev_eer": 0.12462962962962965,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.2646,
+          0.181,
+          0.1857,
+          0.1293,
+          0.0941,
+          0.0302,
+          0.0177,
+          0.0161,
+          0.0158,
+          0.0158,
+          0.0158,
+          0.0168,
+          0.0171
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.20654825026511137
+      },
+      "perf": {
+        "train_seconds": 90.88303661346436,
+        "peak_gpu_gb": 0.560520192,
+        "feature_seconds": 356.0363998413086
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 18,
+        "dev_eer": 0.12555555555555553,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.2646,
+          0.181,
+          0.1857,
+          0.1293,
+          0.0941,
+          0.0302,
+          0.0177,
+          0.0161,
+          0.0158,
+          0.0158,
+          0.0158,
+          0.0168,
+          0.0171
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.19019088016967123
+      },
+      "perf": {
+        "train_seconds": 79.7516918182373,
+        "peak_gpu_gb": 0.564880384,
+        "feature_seconds": 356.0363998413086
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 15,
+        "dev_eer": 0.1290740740740741,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.2646,
+          0.181,
+          0.1857,
+          0.1293,
+          0.0941,
+          0.0302,
+          0.0177,
+          0.0161,
+          0.0158,
+          0.0158,
+          0.0158,
+          0.0168,
+          0.0171
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.40161441787354235,
+        "macro_f1": 0.38615528108669395
+      },
+      "perf": {
+        "train_seconds": 20.763845920562744,
+        "peak_gpu_gb": 0.511142912,
+        "feature_seconds": 4.458231449127197
+      },
+      "details": {
+        "fold_accuracy": [
+          0.4194,
+          0.3186,
+          0.3515,
+          0.4709,
+          0.4477
+        ],
+        "fold_accuracy_std": 0.057690048855488646,
+        "fold_lr": [
+          0.001,
+          0.01,
+          0.01,
+          0.001,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.4054851001626353,
+        "macro_f1": 0.3878333708251528
+      },
+      "perf": {
+        "train_seconds": 3.6267306804656982,
+        "peak_gpu_gb": 0.511110144,
+        "feature_seconds": 4.458231449127197
+      },
+      "details": {
+        "fold_accuracy": [
+          0.4301,
+          0.3627,
+          0.3218,
+          0.4593,
+          0.4535
+        ],
+        "fold_accuracy_std": 0.05411055107637063,
+        "fold_lr": [
+          0.001,
+          0.01,
+          0.01,
+          0.001,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.40974189383105825,
+        "macro_f1": 0.39019659696911735
+      },
+      "perf": {
+        "train_seconds": 5.075479745864868,
+        "peak_gpu_gb": 0.511110144,
+        "feature_seconds": 4.458231449127197
+      },
+      "details": {
+        "fold_accuracy": [
+          0.4301,
+          0.3235,
+          0.3416,
+          0.4826,
+          0.4709
+        ],
+        "fold_accuracy_std": 0.06563390344190409,
+        "fold_lr": [
+          0.001,
+          0.01,
+          0.01,
+          0.001,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9170842770825697,
+        "macro_f1": 0.8762389958744643
+      },
+      "perf": {
+        "train_seconds": 344.9188961982727,
+        "peak_gpu_gb": 0.757856256,
+        "feature_seconds": 40.574045181274414
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9896,
+          0.8628,
+          0.8709,
+          0.9487,
+          0.9135
+        ],
+        "fold_accuracy_std": 0.04762381844501503,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.001
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9148479224525161,
+        "macro_f1": 0.8711412486301369
+      },
+      "perf": {
+        "train_seconds": 100.27272295951843,
+        "peak_gpu_gb": 0.757817344,
+        "feature_seconds": 40.574045181274414
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9791,
+          0.8516,
+          0.872,
+          0.9573,
+          0.9142
+        ],
+        "fold_accuracy_std": 0.048521346594735705,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.001
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9125191476064829,
+        "macro_f1": 0.8710060837319485
+      },
+      "perf": {
+        "train_seconds": 67.04985308647156,
+        "peak_gpu_gb": 0.757817344,
+        "feature_seconds": 40.574045181274414
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9866,
+          0.8562,
+          0.8697,
+          0.9344,
+          0.9156
+        ],
+        "fold_accuracy_std": 0.04685289970209754,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.001
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6498150368900877,
+        "macro_f1": 0.5179744892529375
+      },
+      "perf": {
+        "train_seconds": 12.766172170639038,
+        "peak_gpu_gb": 0.483687936,
+        "feature_seconds": 2.5114190578460693
+      },
+      "details": {
+        "fold_accuracy": [
+          0.6264,
+          0.72,
+          0.6824,
+          0.5824,
+          0.6379
+        ],
+        "fold_accuracy_std": 0.04736621237059524,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6198249485470582,
+        "macro_f1": 0.48705179712125374
+      },
+      "perf": {
+        "train_seconds": 3.5107154846191406,
+        "peak_gpu_gb": 0.483649024,
+        "feature_seconds": 2.5114190578460693
+      },
+      "details": {
+        "fold_accuracy": [
+          0.4615,
+          0.7333,
+          0.7059,
+          0.5604,
+          0.6379
+        ],
+        "fold_accuracy_std": 0.09919586373025202,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6334806262027358,
+        "macro_f1": 0.5000854994015211
+      },
+      "perf": {
+        "train_seconds": 4.401619911193848,
+        "peak_gpu_gb": 0.483649024,
+        "feature_seconds": 2.5114190578460693
+      },
+      "details": {
+        "fold_accuracy": [
+          0.5714,
+          0.7467,
+          0.7059,
+          0.5055,
+          0.6379
+        ],
+        "fold_accuracy_std": 0.08752576822868445,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.3918231392632124,
+        "macro_f1": 0.3791818102915713
+      },
+      "perf": {
+        "train_seconds": 60.12681484222412,
+        "peak_gpu_gb": 0.534091264,
+        "feature_seconds": 12.606207132339478
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3333,
+          0.3058,
+          0.4261,
+          0.4658,
+          0.4281
+        ],
+        "fold_accuracy_std": 0.061268946855334426,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.38916423495642694,
+        "macro_f1": 0.3751345282527928
+      },
+      "perf": {
+        "train_seconds": 8.442652463912964,
+        "peak_gpu_gb": 0.533990912,
+        "feature_seconds": 12.606207132339478
+      },
+      "details": {
+        "fold_accuracy": [
+          0.2721,
+          0.3368,
+          0.4399,
+          0.476,
+          0.4211
+        ],
+        "fold_accuracy_std": 0.07426916313297813,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.3856651337424199,
+        "macro_f1": 0.3722527084295659
+      },
+      "perf": {
+        "train_seconds": 20.708862781524658,
+        "peak_gpu_gb": 0.533990912,
+        "feature_seconds": 12.606207132339478
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3095,
+          0.299,
+          0.4192,
+          0.476,
+          0.4246
+        ],
+        "fold_accuracy_std": 0.0694543103811844,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 0,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.11147511349543575
+      },
+      "perf": {
+        "train_seconds": 489.20466709136963,
+        "peak_gpu_gb": 0.633690112,
+        "feature_seconds": 140.13885498046875
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 7,
+        "threshold": 0.49999999999999994,
+        "dev_der": 0.0908451630938911,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.10199994154351895,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.3627,
+          0.3433,
+          0.1705,
+          0.0449,
+          0.016,
+          0.0088,
+          0.0071,
+          0.0075,
+          0.0077,
+          0.0077,
+          0.0076,
+          0.0081,
+          0.0081
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 1,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.11388240113488085
+      },
+      "perf": {
+        "train_seconds": 391.05075788497925,
+        "peak_gpu_gb": 0.633690112,
+        "feature_seconds": 140.13885498046875
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 20,
+        "threshold": 0.49999999999999994,
+        "dev_der": 0.08127950413047447,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.10440722918296405,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.3627,
+          0.3433,
+          0.1705,
+          0.0449,
+          0.016,
+          0.0088,
+          0.0071,
+          0.0075,
+          0.0077,
+          0.0077,
+          0.0076,
+          0.0081,
+          0.0081
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 2,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.11315644497900956
+      },
+      "perf": {
+        "train_seconds": 296.75321197509766,
+        "peak_gpu_gb": 0.638081024,
+        "feature_seconds": 140.13885498046875
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 14,
+        "threshold": 0.49999999999999994,
+        "dev_der": 0.08200257112165449,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.10368127302709278,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.3627,
+          0.3433,
+          0.1705,
+          0.0449,
+          0.016,
+          0.0088,
+          0.0071,
+          0.0075,
+          0.0077,
+          0.0077,
+          0.0076,
+          0.0081,
+          0.0081
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 0,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.06871733508760652
+      },
+      "perf": {
+        "train_seconds": 489.20466709136963,
+        "peak_gpu_gb": 0.623080448,
+        "feature_seconds": 1.0251998901367188e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 7,
+        "threshold": 0.39999999999999997,
+        "dev_der": 0.17273811122502122,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.05983080051269094,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.3627,
+          0.3433,
+          0.1705,
+          0.0449,
+          0.016,
+          0.0088,
+          0.0071,
+          0.0075,
+          0.0077,
+          0.0077,
+          0.0076,
+          0.0081,
+          0.0081
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 1,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.09830002247423747
+      },
+      "perf": {
+        "train_seconds": 391.05075788497925,
+        "peak_gpu_gb": 0.623080448,
+        "feature_seconds": 1.0251998901367188e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 20,
+        "threshold": 0.3,
+        "dev_der": 0.08826522201005105,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.0894134878993219,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.3627,
+          0.3433,
+          0.1705,
+          0.0449,
+          0.016,
+          0.0088,
+          0.0071,
+          0.0075,
+          0.0077,
+          0.0077,
+          0.0076,
+          0.0081,
+          0.0081
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 2,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.2591285726976084
+      },
+      "perf": {
+        "train_seconds": 296.75321197509766,
+        "peak_gpu_gb": 0.623080448,
+        "feature_seconds": 1.0251998901367188e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 14,
+        "threshold": 0.3,
+        "dev_der": 0.11336765921301588,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.25024203812269286,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.3627,
+          0.3433,
+          0.1705,
+          0.0449,
+          0.016,
+          0.0088,
+          0.0071,
+          0.0075,
+          0.0077,
+          0.0077,
+          0.0076,
+          0.0081,
+          0.0081
+        ]
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.7117585848074922,
+        "macro_f1": 0.6810279752825694
+      },
+      "perf": {
+        "train_seconds": 23.944854021072388,
+        "peak_gpu_gb": 0.676473856,
+        "feature_seconds": 94.8891077041626
+      },
+      "details": {
+        "lr": 0.01,
+        "best_epoch": 1,
+        "dev_accuracy": 0.7023086269744836
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.7596253902185224,
+        "macro_f1": 0.7188600479267767
+      },
+      "perf": {
+        "train_seconds": 4.32243275642395,
+        "peak_gpu_gb": 0.675986432,
+        "feature_seconds": 94.8891077041626
+      },
+      "details": {
+        "lr": 0.01,
+        "best_epoch": 3,
+        "dev_accuracy": 0.7035236938031592
+      }
+    },
+    {
+      "upstream": "utter-project/mHuBERT-147",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.7513007284079084,
+        "macro_f1": 0.7173071741199297
+      },
+      "perf": {
+        "train_seconds": 3.8190104961395264,
+        "peak_gpu_gb": 0.675986432,
+        "feature_seconds": 94.8891077041626
+      },
+      "details": {
+        "lr": 0.01,
+        "best_epoch": 2,
+        "dev_accuracy": 0.7095990279465371
+      }
+    }
+  ]
+}

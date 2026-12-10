@@ -1,0 +1,1250 @@
+{
+  "upstream": "microsoft/wavlm-large",
+  "families": [
+    "asr",
+    "sid",
+    "er",
+    "sd",
+    "asv",
+    "ic"
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "protocol": "v0.5",
+  "slsb_version": "0.5.0",
+  "slsb_commit": "681129e6b430bef057e08f07fd4f47fe1391142d",
+  "layer_norm": true,
+  "params": {
+    "upstream": {
+      "layer_norm": true
+    },
+    "utterance": {
+      "batch_size": 32,
+      "lr_grid": [
+        0.01,
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 200,
+      "patience": 20
+    },
+    "asr": {
+      "hidden_size": 1024,
+      "rnn_layers": 2,
+      "dropout": 0.2,
+      "max_items": 32,
+      "max_frames": 12000,
+      "grad_clip": 1.0,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 60,
+      "patience": 8
+    },
+    "sd": {
+      "head": "stats",
+      "embedding_size": 256,
+      "margin": 0.4,
+      "scale": 30.0,
+      "window_seconds": 1.5,
+      "hop_seconds": 0.75,
+      "min_train_seconds": 1.0,
+      "batch_size": 64,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 30,
+      "patience": 5,
+      "collar": 0.25,
+      "thresholds": {
+        "start": 0.05,
+        "stop": 1.0,
+        "num": 20
+      },
+      "layer_mix": {
+        "batch_size": 32,
+        "lr_grid": [
+          0.001
+        ],
+        "max_epochs": 100,
+        "patience": 10
+      }
+    },
+    "asv": {
+      "head": "stats",
+      "embedding_size": 256,
+      "margin": 0.4,
+      "scale": 30.0,
+      "crop_frames": 200,
+      "batch_size": 64,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 40,
+      "patience": 6,
+      "layer_mix_clips_per_speaker": 30,
+      "layer_mix": {
+        "batch_size": 32,
+        "lr_grid": [
+          0.001
+        ],
+        "max_epochs": 100,
+        "patience": 10
+      }
+    }
+  },
+  "results": [
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.6657608695652174,
+        "cer": 0.17405922669080565
+      },
+      "perf": {
+        "train_seconds": 1013.7969331741333,
+        "peak_gpu_gb": 5.827771392,
+        "feature_seconds": 126.24450492858887
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 13,
+        "dev_cer": 0.19238293987217947
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.671972049689441,
+        "cer": 0.18033104875210137
+      },
+      "perf": {
+        "train_seconds": 585.8829882144928,
+        "peak_gpu_gb": 5.489596928,
+        "feature_seconds": 126.24450492858887
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 18,
+        "dev_cer": 0.18990478674840225
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.6603260869565217,
+        "cer": 0.1765808871072029
+      },
+      "perf": {
+        "train_seconds": 511.45392084121704,
+        "peak_gpu_gb": 5.49091584,
+        "feature_seconds": 126.24450492858887
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 14,
+        "dev_cer": 0.1925133689839572
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.7853125,
+        "cer": 0.2899599761560078
+      },
+      "perf": {
+        "train_seconds": 861.2739191055298,
+        "peak_gpu_gb": 5.913272832,
+        "feature_seconds": 59.4684636592865
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 20,
+        "dev_cer": 0.26388493306750216
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.7909375,
+        "cer": 0.28557438473984503
+      },
+      "perf": {
+        "train_seconds": 315.9515264034271,
+        "peak_gpu_gb": 5.576858112,
+        "feature_seconds": 59.4684636592865
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 24,
+        "dev_cer": 0.2635289091426944
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.7934375,
+        "cer": 0.2884271480882228
+      },
+      "perf": {
+        "train_seconds": 495.5931327342987,
+        "peak_gpu_gb": 5.577297408,
+        "feature_seconds": 59.4684636592865
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 42,
+        "dev_cer": 0.2632440900028482
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.181389183457052
+      },
+      "perf": {
+        "train_seconds": 96.82005453109741,
+        "peak_gpu_gb": 1.477046272,
+        "feature_seconds": 2074.7225189208984
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 7,
+        "dev_eer": 0.09185185185185185,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0094,
+          0.0154,
+          0.0592,
+          0.1177,
+          0.1262,
+          0.1246,
+          0.1423,
+          0.1183,
+          0.0428,
+          0.0576,
+          0.0399,
+          0.0206,
+          0.0104,
+          0.0089,
+          0.0092,
+          0.0095,
+          0.0097,
+          0.0097,
+          0.0098,
+          0.0099,
+          0.0099,
+          0.0096,
+          0.0095,
+          0.0099,
+          0.0102
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.16150583244962882
+      },
+      "perf": {
+        "train_seconds": 67.87552833557129,
+        "peak_gpu_gb": 1.477046272,
+        "feature_seconds": 2074.7225189208984
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 11,
+        "dev_eer": 0.09425925925925926,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0094,
+          0.0154,
+          0.0592,
+          0.1177,
+          0.1262,
+          0.1246,
+          0.1423,
+          0.1183,
+          0.0428,
+          0.0576,
+          0.0399,
+          0.0206,
+          0.0104,
+          0.0089,
+          0.0092,
+          0.0095,
+          0.0097,
+          0.0097,
+          0.0098,
+          0.0099,
+          0.0099,
+          0.0096,
+          0.0095,
+          0.0099,
+          0.0102
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.15418875927889716
+      },
+      "perf": {
+        "train_seconds": 43.93783712387085,
+        "peak_gpu_gb": 1.481406464,
+        "feature_seconds": 2074.7225189208984
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 5,
+        "dev_eer": 0.08962962962962963,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0094,
+          0.0154,
+          0.0592,
+          0.1177,
+          0.1262,
+          0.1246,
+          0.1423,
+          0.1183,
+          0.0428,
+          0.0576,
+          0.0399,
+          0.0206,
+          0.0104,
+          0.0089,
+          0.0092,
+          0.0095,
+          0.0097,
+          0.0097,
+          0.0098,
+          0.0099,
+          0.0099,
+          0.0096,
+          0.0095,
+          0.0099,
+          0.0102
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.3931215622775816,
+        "macro_f1": 0.38101284959410575
+      },
+      "perf": {
+        "train_seconds": 13.947407960891724,
+        "peak_gpu_gb": 1.472905216,
+        "feature_seconds": 20.40594983100891
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3978,
+          0.2843,
+          0.3416,
+          0.4884,
+          0.4535
+        ],
+        "fold_accuracy_std": 0.07380300497544384,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.391973342782405,
+        "macro_f1": 0.3814159417219429
+      },
+      "perf": {
+        "train_seconds": 7.428943157196045,
+        "peak_gpu_gb": 1.472862208,
+        "feature_seconds": 20.40594983100891
+      },
+      "details": {
+        "fold_accuracy": [
+          0.371,
+          0.3235,
+          0.3119,
+          0.4709,
+          0.4826
+        ],
+        "fold_accuracy_std": 0.07208377909696193,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.40740601574388935,
+        "macro_f1": 0.3977952927183746
+      },
+      "perf": {
+        "train_seconds": 7.496578931808472,
+        "peak_gpu_gb": 1.472862208,
+        "feature_seconds": 20.40594983100891
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3817,
+          0.3137,
+          0.3416,
+          0.4709,
+          0.5291
+        ],
+        "fold_accuracy_std": 0.08075357784965355,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9096481411496272,
+        "macro_f1": 0.8690180305068745
+      },
+      "perf": {
+        "train_seconds": 283.4297652244568,
+        "peak_gpu_gb": 2.106027008,
+        "feature_seconds": 190.59870171546936
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9866,
+          0.8681,
+          0.8715,
+          0.9382,
+          0.8839
+        ],
+        "fold_accuracy_std": 0.04598460417983895,
+        "fold_lr": [
+          0.001,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9040250310646577,
+        "macro_f1": 0.854798478110396
+      },
+      "perf": {
+        "train_seconds": 52.59976005554199,
+        "peak_gpu_gb": 2.105975808,
+        "feature_seconds": 190.59870171546936
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9836,
+          0.8284,
+          0.8715,
+          0.9456,
+          0.8911
+        ],
+        "fold_accuracy_std": 0.05478465538903174,
+        "fold_lr": [
+          0.001,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9045301313168039,
+        "macro_f1": 0.8506252389793337
+      },
+      "perf": {
+        "train_seconds": 44.82817506790161,
+        "peak_gpu_gb": 2.105975808,
+        "feature_seconds": 190.59870171546936
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9836,
+          0.8304,
+          0.8726,
+          0.9493,
+          0.8868
+        ],
+        "fold_accuracy_std": 0.05493141587330778,
+        "fold_lr": [
+          0.001,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6960932617078661,
+        "macro_f1": 0.5426148430446269
+      },
+      "perf": {
+        "train_seconds": 11.115402936935425,
+        "peak_gpu_gb": 1.401526272,
+        "feature_seconds": 11.89417052268982
+      },
+      "details": {
+        "fold_accuracy": [
+          0.7363,
+          0.72,
+          0.7176,
+          0.5824,
+          0.7241
+        ],
+        "fold_accuracy_std": 0.0571986518576483,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6466497262034787,
+        "macro_f1": 0.49580411881445896
+      },
+      "perf": {
+        "train_seconds": 2.8425283432006836,
+        "peak_gpu_gb": 1.401475072,
+        "feature_seconds": 11.89417052268982
+      },
+      "details": {
+        "fold_accuracy": [
+          0.5385,
+          0.7333,
+          0.6941,
+          0.5604,
+          0.7069
+        ],
+        "fold_accuracy_std": 0.08066450010830858,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6720937372296399,
+        "macro_f1": 0.5306264196057155
+      },
+      "perf": {
+        "train_seconds": 2.718480110168457,
+        "peak_gpu_gb": 1.401475072,
+        "feature_seconds": 11.89417052268982
+      },
+      "details": {
+        "fold_accuracy": [
+          0.7143,
+          0.7467,
+          0.7059,
+          0.5385,
+          0.6552
+        ],
+        "fold_accuracy_std": 0.07297513414700002,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.41725800267408486,
+        "macro_f1": 0.39743091630820215
+      },
+      "perf": {
+        "train_seconds": 58.46253776550293,
+        "peak_gpu_gb": 1.532099584,
+        "feature_seconds": 63.76646327972412
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3707,
+          0.3677,
+          0.4021,
+          0.4932,
+          0.4526
+        ],
+        "fold_accuracy_std": 0.04870584886166406,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.4081899287933757,
+        "macro_f1": 0.3944117114680389
+      },
+      "perf": {
+        "train_seconds": 17.812397956848145,
+        "peak_gpu_gb": 1.531966464,
+        "feature_seconds": 63.76646327972412
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3639,
+          0.4089,
+          0.378,
+          0.476,
+          0.414
+        ],
+        "fold_accuracy_std": 0.038743314595931576,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.40073857955761555,
+        "macro_f1": 0.3833031531564268
+      },
+      "perf": {
+        "train_seconds": 12.640646696090698,
+        "peak_gpu_gb": 1.531966464,
+        "feature_seconds": 63.76646327972412
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3707,
+          0.4021,
+          0.323,
+          0.4658,
+          0.4421
+        ],
+        "fold_accuracy_std": 0.05075204014373367,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 0,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.05686869922625207
+      },
+      "perf": {
+        "train_seconds": 447.71670389175415,
+        "peak_gpu_gb": 1.570263552,
+        "feature_seconds": 901.7074739933014
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 14,
+        "threshold": 0.6,
+        "dev_der": 0.039526416799156146,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.04739352727433526,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0079,
+          0.0149,
+          0.0652,
+          0.1407,
+          0.1475,
+          0.1345,
+          0.1573,
+          0.1005,
+          0.0247,
+          0.0428,
+          0.0314,
+          0.0185,
+          0.0086,
+          0.0076,
+          0.0085,
+          0.0087,
+          0.009,
+          0.009,
+          0.0092,
+          0.0092,
+          0.0092,
+          0.0089,
+          0.0085,
+          0.0088,
+          0.009
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 1,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.09647795166711373
+      },
+      "perf": {
+        "train_seconds": 280.48655438423157,
+        "peak_gpu_gb": 1.572465152,
+        "feature_seconds": 901.7074739933014
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 11,
+        "threshold": 0.6,
+        "dev_der": 0.04388477517453197,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.08700277971519695,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0079,
+          0.0149,
+          0.0652,
+          0.1407,
+          0.1475,
+          0.1345,
+          0.1573,
+          0.1005,
+          0.0247,
+          0.0428,
+          0.0314,
+          0.0185,
+          0.0086,
+          0.0076,
+          0.0085,
+          0.0087,
+          0.009,
+          0.009,
+          0.0092,
+          0.0092,
+          0.0092,
+          0.0089,
+          0.0085,
+          0.0088,
+          0.009
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 2,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.07682489854635166
+      },
+      "perf": {
+        "train_seconds": 213.7942614555359,
+        "peak_gpu_gb": 1.576856064,
+        "feature_seconds": 901.7074739933014
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 7,
+        "threshold": 0.6,
+        "dev_der": 0.045576201343284176,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.06734972659443486,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0079,
+          0.0149,
+          0.0652,
+          0.1407,
+          0.1475,
+          0.1345,
+          0.1573,
+          0.1005,
+          0.0247,
+          0.0428,
+          0.0314,
+          0.0185,
+          0.0086,
+          0.0076,
+          0.0085,
+          0.0087,
+          0.009,
+          0.009,
+          0.0092,
+          0.0092,
+          0.0092,
+          0.0089,
+          0.0085,
+          0.0088,
+          0.009
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 0,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.03395083586560809
+      },
+      "perf": {
+        "train_seconds": 447.71670389175415,
+        "peak_gpu_gb": 1.5569024,
+        "feature_seconds": 1.2159347534179688e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 14,
+        "threshold": 0.44999999999999996,
+        "dev_der": 0.05626594695865505,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.025064301290692512,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0079,
+          0.0149,
+          0.0652,
+          0.1407,
+          0.1475,
+          0.1345,
+          0.1573,
+          0.1005,
+          0.0247,
+          0.0428,
+          0.0314,
+          0.0185,
+          0.0086,
+          0.0076,
+          0.0085,
+          0.0087,
+          0.009,
+          0.009,
+          0.0092,
+          0.0092,
+          0.0092,
+          0.0089,
+          0.0085,
+          0.0088,
+          0.009
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 1,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.05369009377365368
+      },
+      "perf": {
+        "train_seconds": 280.48655438423157,
+        "peak_gpu_gb": 1.5569024,
+        "feature_seconds": 1.2159347534179688e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 11,
+        "threshold": 0.44999999999999996,
+        "dev_der": 0.08323589106992166,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.044803559198738095,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0079,
+          0.0149,
+          0.0652,
+          0.1407,
+          0.1475,
+          0.1345,
+          0.1573,
+          0.1005,
+          0.0247,
+          0.0428,
+          0.0314,
+          0.0185,
+          0.0086,
+          0.0076,
+          0.0085,
+          0.0087,
+          0.009,
+          0.009,
+          0.0092,
+          0.0092,
+          0.0092,
+          0.0089,
+          0.0085,
+          0.0088,
+          0.009
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 2,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.05779440534764043
+      },
+      "perf": {
+        "train_seconds": 213.7942614555359,
+        "peak_gpu_gb": 1.5569024,
+        "feature_seconds": 1.2159347534179688e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 7,
+        "threshold": 0.49999999999999994,
+        "dev_der": 0.0644156139080954,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.04890787077272485,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0079,
+          0.0149,
+          0.0652,
+          0.1407,
+          0.1475,
+          0.1345,
+          0.1573,
+          0.1005,
+          0.0247,
+          0.0428,
+          0.0314,
+          0.0185,
+          0.0086,
+          0.0076,
+          0.0085,
+          0.0087,
+          0.009,
+          0.009,
+          0.0092,
+          0.0092,
+          0.0092,
+          0.0089,
+          0.0085,
+          0.0088,
+          0.009
+        ]
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.8563995837669095,
+        "macro_f1": 0.8431281546933219
+      },
+      "perf": {
+        "train_seconds": 35.799612522125244,
+        "peak_gpu_gb": 1.875017216,
+        "feature_seconds": 569.4698123931885
+      },
+      "details": {
+        "lr": 0.0001,
+        "best_epoch": 152,
+        "dev_accuracy": 0.8675577156743621
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.8241415192507804,
+        "macro_f1": 0.808966838084807
+      },
+      "perf": {
+        "train_seconds": 14.668562650680542,
+        "peak_gpu_gb": 1.874368,
+        "feature_seconds": 569.4698123931885
+      },
+      "details": {
+        "lr": 0.0001,
+        "best_epoch": 87,
+        "dev_accuracy": 0.8602673147023087
+      }
+    },
+    {
+      "upstream": "microsoft/wavlm-large",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.8428720083246618,
+        "macro_f1": 0.8305309557157905
+      },
+      "perf": {
+        "train_seconds": 22.75805139541626,
+        "peak_gpu_gb": 1.874368,
+        "feature_seconds": 569.4698123931885
+      },
+      "details": {
+        "lr": 0.0001,
+        "best_epoch": 119,
+        "dev_accuracy": 0.8687727825030377
+      }
+    }
+  ]
+}

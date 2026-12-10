@@ -1,0 +1,1250 @@
+{
+  "upstream": "facebook/wav2vec2-xls-r-300m",
+  "families": [
+    "asr",
+    "sid",
+    "er",
+    "sd",
+    "asv",
+    "ic"
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "protocol": "v0.5",
+  "slsb_version": "0.5.0",
+  "slsb_commit": "681129e6b430bef057e08f07fd4f47fe1391142d",
+  "layer_norm": true,
+  "params": {
+    "upstream": {
+      "layer_norm": true
+    },
+    "utterance": {
+      "batch_size": 32,
+      "lr_grid": [
+        0.01,
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 200,
+      "patience": 20
+    },
+    "asr": {
+      "hidden_size": 1024,
+      "rnn_layers": 2,
+      "dropout": 0.2,
+      "max_items": 32,
+      "max_frames": 12000,
+      "grad_clip": 1.0,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 60,
+      "patience": 8
+    },
+    "sd": {
+      "head": "stats",
+      "embedding_size": 256,
+      "margin": 0.4,
+      "scale": 30.0,
+      "window_seconds": 1.5,
+      "hop_seconds": 0.75,
+      "min_train_seconds": 1.0,
+      "batch_size": 64,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 30,
+      "patience": 5,
+      "collar": 0.25,
+      "thresholds": {
+        "start": 0.05,
+        "stop": 1.0,
+        "num": 20
+      },
+      "layer_mix": {
+        "batch_size": 32,
+        "lr_grid": [
+          0.001
+        ],
+        "max_epochs": 100,
+        "patience": 10
+      }
+    },
+    "asv": {
+      "head": "stats",
+      "embedding_size": 256,
+      "margin": 0.4,
+      "scale": 30.0,
+      "crop_frames": 200,
+      "batch_size": 64,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 40,
+      "patience": 6,
+      "layer_mix_clips_per_speaker": 30,
+      "layer_mix": {
+        "batch_size": 32,
+        "lr_grid": [
+          0.001
+        ],
+        "max_epochs": 100,
+        "patience": 10
+      }
+    }
+  },
+  "results": [
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.656055900621118,
+        "cer": 0.17063235484288117
+      },
+      "perf": {
+        "train_seconds": 1040.9836490154266,
+        "peak_gpu_gb": 5.82769152,
+        "feature_seconds": 71.44300270080566
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 16,
+        "dev_cer": 0.18533976783618103
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.6863354037267081,
+        "cer": 0.1769041769041769
+      },
+      "perf": {
+        "train_seconds": 438.17753291130066,
+        "peak_gpu_gb": 5.48929024,
+        "feature_seconds": 71.44300270080566
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 12,
+        "dev_cer": 0.18716577540106952
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.6486801242236024,
+        "cer": 0.1686926160610371
+      },
+      "perf": {
+        "train_seconds": 1064.3808085918427,
+        "peak_gpu_gb": 5.491012096,
+        "feature_seconds": 71.44300270080566
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 39,
+        "dev_cer": 0.17607930089996088
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.8340625,
+        "cer": 0.3026058077152346
+      },
+      "perf": {
+        "train_seconds": 655.6088109016418,
+        "peak_gpu_gb": 5.91319296,
+        "feature_seconds": 31.912474155426025
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 27,
+        "dev_cer": 0.2814013101680433
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.820625,
+        "cer": 0.30017882994124157
+      },
+      "perf": {
+        "train_seconds": 264.458105802536,
+        "peak_gpu_gb": 5.576895488,
+        "feature_seconds": 31.912474155426025
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 19,
+        "dev_cer": 0.2750640843064654
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.808125,
+        "cer": 0.2859150131993528
+      },
+      "perf": {
+        "train_seconds": 300.86617374420166,
+        "peak_gpu_gb": 5.577217536,
+        "feature_seconds": 31.912474155426025
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 23,
+        "dev_cer": 0.2640273426374252
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.1361876988335101
+      },
+      "perf": {
+        "train_seconds": 79.72946786880493,
+        "peak_gpu_gb": 1.4769664,
+        "feature_seconds": 909.9240963459015
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 4,
+        "dev_eer": 0.12277777777777778,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0337,
+          0.1033,
+          0.1292,
+          0.1242,
+          0.1522,
+          0.1871,
+          0.0996,
+          0.0168,
+          0.0133,
+          0.0103,
+          0.0084,
+          0.0079,
+          0.0079,
+          0.008,
+          0.008,
+          0.008,
+          0.008,
+          0.0086,
+          0.0103,
+          0.0076,
+          0.0089,
+          0.0086,
+          0.0099,
+          0.01,
+          0.0101
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.11336161187698834
+      },
+      "perf": {
+        "train_seconds": 69.0957202911377,
+        "peak_gpu_gb": 1.4769664,
+        "feature_seconds": 909.9240963459015
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 11,
+        "dev_eer": 0.1185185185185185,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0337,
+          0.1033,
+          0.1292,
+          0.1242,
+          0.1522,
+          0.1871,
+          0.0996,
+          0.0168,
+          0.0133,
+          0.0103,
+          0.0084,
+          0.0079,
+          0.0079,
+          0.008,
+          0.008,
+          0.008,
+          0.008,
+          0.0086,
+          0.0103,
+          0.0076,
+          0.0089,
+          0.0086,
+          0.0099,
+          0.01,
+          0.0101
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.14504241781548252
+      },
+      "perf": {
+        "train_seconds": 52.95771050453186,
+        "peak_gpu_gb": 1.481326592,
+        "feature_seconds": 909.9240963459015
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 7,
+        "dev_eer": 0.11296296296296295,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0337,
+          0.1033,
+          0.1292,
+          0.1242,
+          0.1522,
+          0.1871,
+          0.0996,
+          0.0168,
+          0.0133,
+          0.0103,
+          0.0084,
+          0.0079,
+          0.0079,
+          0.008,
+          0.008,
+          0.008,
+          0.008,
+          0.0086,
+          0.0103,
+          0.0076,
+          0.0089,
+          0.0086,
+          0.0099,
+          0.01,
+          0.0101
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.4068831054589507,
+        "macro_f1": 0.4033963162464027
+      },
+      "perf": {
+        "train_seconds": 17.576338291168213,
+        "peak_gpu_gb": 1.472825344,
+        "feature_seconds": 11.28421401977539
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3925,
+          0.3382,
+          0.2921,
+          0.4709,
+          0.5407
+        ],
+        "fold_accuracy_std": 0.08956391904995088,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.42722038255632633,
+        "macro_f1": 0.41388690621150326
+      },
+      "perf": {
+        "train_seconds": 4.374379873275757,
+        "peak_gpu_gb": 1.472782336,
+        "feature_seconds": 11.28421401977539
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3978,
+          0.3725,
+          0.3366,
+          0.4767,
+          0.5523
+        ],
+        "fold_accuracy_std": 0.07766785752392967,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.38131406031472925,
+        "macro_f1": 0.3645796710323167
+      },
+      "perf": {
+        "train_seconds": 8.087390184402466,
+        "peak_gpu_gb": 1.472782336,
+        "feature_seconds": 11.28421401977539
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3871,
+          0.3529,
+          0.3119,
+          0.4419,
+          0.4128
+        ],
+        "fold_accuracy_std": 0.04542252721432071,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9106884718496937,
+        "macro_f1": 0.8687281456978655
+      },
+      "perf": {
+        "train_seconds": 207.96650052070618,
+        "peak_gpu_gb": 2.105947136,
+        "feature_seconds": 103.21716141700745
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9828,
+          0.8436,
+          0.872,
+          0.966,
+          0.889
+        ],
+        "fold_accuracy_std": 0.05427385236749273,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.001,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9082983805667574,
+        "macro_f1": 0.8707074886775491
+      },
+      "perf": {
+        "train_seconds": 43.53486967086792,
+        "peak_gpu_gb": 2.105895936,
+        "feature_seconds": 103.21716141700745
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9851,
+          0.8509,
+          0.8726,
+          0.9468,
+          0.8861
+        ],
+        "fold_accuracy_std": 0.049878893554722165,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.001,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9052448983480735,
+        "macro_f1": 0.8624341459899709
+      },
+      "perf": {
+        "train_seconds": 60.606464862823486,
+        "peak_gpu_gb": 2.105895936,
+        "feature_seconds": 103.21716141700745
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9746,
+          0.8482,
+          0.8715,
+          0.966,
+          0.8659
+        ],
+        "fold_accuracy_std": 0.05374285720586855,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.001,
+          0.001,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.5895750469949254,
+        "macro_f1": 0.47833025401596957
+      },
+      "perf": {
+        "train_seconds": 5.999042510986328,
+        "peak_gpu_gb": 1.4014464,
+        "feature_seconds": 6.290267467498779
+      },
+      "details": {
+        "fold_accuracy": [
+          0.6154,
+          0.5867,
+          0.6824,
+          0.4945,
+          0.569
+        ],
+        "fold_accuracy_std": 0.06122957238550804,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6022819101115248,
+        "macro_f1": 0.4796606780498506
+      },
+      "perf": {
+        "train_seconds": 3.7489304542541504,
+        "peak_gpu_gb": 1.4013952,
+        "feature_seconds": 6.290267467498779
+      },
+      "details": {
+        "fold_accuracy": [
+          0.6044,
+          0.6667,
+          0.6941,
+          0.4945,
+          0.5517
+        ],
+        "fold_accuracy_std": 0.07315122862889317,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.5906765337434708,
+        "macro_f1": 0.47120102706172123
+      },
+      "perf": {
+        "train_seconds": 2.0480308532714844,
+        "peak_gpu_gb": 1.4013952,
+        "feature_seconds": 6.290267467498779
+      },
+      "details": {
+        "fold_accuracy": [
+          0.6264,
+          0.5467,
+          0.7059,
+          0.5055,
+          0.569
+        ],
+        "fold_accuracy_std": 0.06958574246717492,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.3256435705641937,
+        "macro_f1": 0.30708962604484225
+      },
+      "perf": {
+        "train_seconds": 61.890783071517944,
+        "peak_gpu_gb": 1.532019712,
+        "feature_seconds": 32.30260634422302
+      },
+      "details": {
+        "fold_accuracy": [
+          0.2721,
+          0.3299,
+          0.2715,
+          0.4144,
+          0.3404
+        ],
+        "fold_accuracy_std": 0.05274295075724918,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.3119422828259141,
+        "macro_f1": 0.29705652197052557
+      },
+      "perf": {
+        "train_seconds": 15.820885181427002,
+        "peak_gpu_gb": 1.531886592,
+        "feature_seconds": 32.30260634422302
+      },
+      "details": {
+        "fold_accuracy": [
+          0.2313,
+          0.3574,
+          0.3058,
+          0.3459,
+          0.3193
+        ],
+        "fold_accuracy_std": 0.04430243026493303,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.3215594294712511,
+        "macro_f1": 0.30529049489770943
+      },
+      "perf": {
+        "train_seconds": 17.214659452438354,
+        "peak_gpu_gb": 1.531886592,
+        "feature_seconds": 32.30260634422302
+      },
+      "details": {
+        "fold_accuracy": [
+          0.2653,
+          0.3505,
+          0.299,
+          0.3562,
+          0.3368
+        ],
+        "fold_accuracy_std": 0.03447977306184287,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 0,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.07828940963474082
+      },
+      "perf": {
+        "train_seconds": 498.0367956161499,
+        "peak_gpu_gb": 1.57018368,
+        "feature_seconds": 343.34088706970215
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 16,
+        "threshold": 0.5499999999999999,
+        "dev_der": 0.0456099083030973,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.068814237682824,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0346,
+          0.1113,
+          0.1621,
+          0.1387,
+          0.1457,
+          0.2005,
+          0.0622,
+          0.0106,
+          0.0096,
+          0.0076,
+          0.007,
+          0.007,
+          0.007,
+          0.0071,
+          0.0071,
+          0.007,
+          0.0069,
+          0.0071,
+          0.0096,
+          0.0072,
+          0.008,
+          0.0076,
+          0.0095,
+          0.0095,
+          0.0095
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 1,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.06729785025993144
+      },
+      "perf": {
+        "train_seconds": 430.2209815979004,
+        "peak_gpu_gb": 1.57238528,
+        "feature_seconds": 343.34088706970215
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 19,
+        "threshold": 0.5499999999999999,
+        "dev_der": 0.04545463470374294,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.057822678308014644,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0346,
+          0.1113,
+          0.1621,
+          0.1387,
+          0.1457,
+          0.2005,
+          0.0622,
+          0.0106,
+          0.0096,
+          0.0076,
+          0.007,
+          0.007,
+          0.007,
+          0.0071,
+          0.0071,
+          0.007,
+          0.0069,
+          0.0071,
+          0.0096,
+          0.0072,
+          0.008,
+          0.0076,
+          0.0095,
+          0.0095,
+          0.0095
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 2,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.07301464463990906
+      },
+      "perf": {
+        "train_seconds": 274.4524579048157,
+        "peak_gpu_gb": 1.576776192,
+        "feature_seconds": 343.34088706970215
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 10,
+        "threshold": 0.5499999999999999,
+        "dev_der": 0.04323818012712502,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.06353947268799226,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0346,
+          0.1113,
+          0.1621,
+          0.1387,
+          0.1457,
+          0.2005,
+          0.0622,
+          0.0106,
+          0.0096,
+          0.0076,
+          0.007,
+          0.007,
+          0.007,
+          0.0071,
+          0.0071,
+          0.007,
+          0.0069,
+          0.0071,
+          0.0096,
+          0.0072,
+          0.008,
+          0.0076,
+          0.0095,
+          0.0095,
+          0.0095
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 0,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.04760219535229486
+      },
+      "perf": {
+        "train_seconds": 498.0367956161499,
+        "peak_gpu_gb": 1.556822528,
+        "feature_seconds": 1.1444091796875e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 16,
+        "threshold": 0.44999999999999996,
+        "dev_der": 0.08499585665669872,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.03871566077737928,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0346,
+          0.1113,
+          0.1621,
+          0.1387,
+          0.1457,
+          0.2005,
+          0.0622,
+          0.0106,
+          0.0096,
+          0.0076,
+          0.007,
+          0.007,
+          0.007,
+          0.0071,
+          0.0071,
+          0.007,
+          0.0069,
+          0.0071,
+          0.0096,
+          0.0072,
+          0.008,
+          0.0076,
+          0.0095,
+          0.0095,
+          0.0095
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 1,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.031005032346117956
+      },
+      "perf": {
+        "train_seconds": 430.2209815979004,
+        "peak_gpu_gb": 1.556822528,
+        "feature_seconds": 1.1444091796875e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 19,
+        "threshold": 0.44999999999999996,
+        "dev_der": 0.08691959075341166,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.022118497771202377,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0346,
+          0.1113,
+          0.1621,
+          0.1387,
+          0.1457,
+          0.2005,
+          0.0622,
+          0.0106,
+          0.0096,
+          0.0076,
+          0.007,
+          0.007,
+          0.007,
+          0.0071,
+          0.0071,
+          0.007,
+          0.0069,
+          0.0071,
+          0.0096,
+          0.0072,
+          0.008,
+          0.0076,
+          0.0095,
+          0.0095,
+          0.0095
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 2,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.055547186278679696
+      },
+      "perf": {
+        "train_seconds": 274.4524579048157,
+        "peak_gpu_gb": 1.556822528,
+        "feature_seconds": 1.1444091796875e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 10,
+        "threshold": 0.44999999999999996,
+        "dev_der": 0.08695016087526634,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.046660651703764114,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0346,
+          0.1113,
+          0.1621,
+          0.1387,
+          0.1457,
+          0.2005,
+          0.0622,
+          0.0106,
+          0.0096,
+          0.0076,
+          0.007,
+          0.007,
+          0.007,
+          0.0071,
+          0.0071,
+          0.007,
+          0.0069,
+          0.0071,
+          0.0096,
+          0.0072,
+          0.008,
+          0.0076,
+          0.0095,
+          0.0095,
+          0.0095
+        ]
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.8792924037460979,
+        "macro_f1": 0.8620524416726255
+      },
+      "perf": {
+        "train_seconds": 84.49642658233643,
+        "peak_gpu_gb": 1.874937344,
+        "feature_seconds": 247.8265724182129
+      },
+      "details": {
+        "lr": 0.01,
+        "best_epoch": 195,
+        "dev_accuracy": 0.8529769137302552
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.886576482830385,
+        "macro_f1": 0.8667548330695153
+      },
+      "perf": {
+        "train_seconds": 31.343130588531494,
+        "peak_gpu_gb": 1.874288128,
+        "feature_seconds": 247.8265724182129
+      },
+      "details": {
+        "lr": 0.01,
+        "best_epoch": 200,
+        "dev_accuracy": 0.8517618469015796
+      }
+    },
+    {
+      "upstream": "facebook/wav2vec2-xls-r-300m",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.8876170655567117,
+        "macro_f1": 0.8684265713886894
+      },
+      "perf": {
+        "train_seconds": 31.081788778305054,
+        "peak_gpu_gb": 1.874288128,
+        "feature_seconds": 247.8265724182129
+      },
+      "details": {
+        "lr": 0.01,
+        "best_epoch": 199,
+        "dev_accuracy": 0.8517618469015796
+      }
+    }
+  ]
+}
