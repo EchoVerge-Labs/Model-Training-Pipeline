@@ -12,6 +12,7 @@ resulting run name with `make name MODEL=<key> VARIANT=...`.
 | `adapter.yaml` / `lora.yaml` | PE-CoPT method (templates, not implemented yet) | method slot |
 | `gclora.yaml` | PE-CoPT with GC-LoRA on every attention output projection (CNN frozen) | method slot |
 | `gclora-lr3e-5.yaml` / `-lr6e-5` / `-lr1.2e-4` | GC-LoRA adapter LR pilots, 1,500 updates (500 head-only) | `-u1500`, `-lr…` |
+| `gclora-r32.yaml` / `-r64` | GC-LoRA rank pilots, same 1,500-update block at LR 6e-5, alpha = 16 r | `-u1500`, `-r32` / `-r64` |
 | `gclora-headonly.yaml` | pilot block with the head alone (adapters stay at zero): the floor | `-u1500`, `-headonly` |
 | `gclora-ln.yaml` | pilot block with a per-frame LayerNorm in GC-LoRA | `-u1500`, `-ln` |
 | `gclora-loraout.yaml` | LoRA-Output control: GC-LoRA without the gated convolution | `-loraout` |
