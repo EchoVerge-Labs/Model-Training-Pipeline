@@ -10,7 +10,7 @@ requires-python = ">=3.10"
 dependencies = [
     "torch>=2.0",
     "torchaudio",
-    "transformers==5.17.0",  # pinned: the GC-LoRA WavLM attention patch copies its internals
+    "transformers==5.17.0",  # pinned: the GC-LoRA and LoRA WavLM attention patches copy its internals
     "accelerate",
     "datasets",
     "soundfile",

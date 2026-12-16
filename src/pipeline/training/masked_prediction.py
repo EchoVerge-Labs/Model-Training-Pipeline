@@ -83,8 +83,7 @@ from pipeline.models.registry import (
     feature_encoder_status,
     get_model_spec,
 )
-from pipeline.pecopt import adapter_health, apply_pecopt
-from pipeline.pecopt.gc_lora import is_adapter_key
+from pipeline.pecopt import adapter_health, apply_pecopt, is_adapter_key
 from pipeline.training.language_batching import (
     LanguageBatchSource,
     LanguageSchedule,
@@ -257,7 +256,7 @@ def build_masked_model(spec, cfg, num_clusters: int, resume_dir: Path | None = N
         frozen = [
             n
             for n, p in model.backbone.named_parameters()
-            if is_adapter_key(n) and not p.requires_grad
+            if is_adapter_key(cfg.pecopt, n) and not p.requires_grad
         ]
         if frozen:
             raise RuntimeError(f"PE-CoPT adapters are frozen and would never train: {frozen[:3]}")

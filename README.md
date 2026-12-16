@@ -418,7 +418,8 @@ more with `VARIANT=` (comma-separated), and the run's name follows:
 | `homog.yaml` | language-homogeneous updates | `…-homog` |
 | `gclora.yaml` | PE-CoPT with GC-LoRA on every W_o plus LoRA on the CNN convs (WavLM; see [docs/gc-lora.md](docs/gc-lora.md)) | method slot |
 | `gclora-*.yaml` | GC-LoRA pilots, head-only reference, LoRA-Output control, no-stem ablation, smoke | `…-u1500-v2-lr6e-5`, `…-v2-loraout`, `…-v2-nostem`, … |
-| `adapter.yaml`, `lora.yaml` | other PE-CoPT methods (templates, not implemented yet) | method slot |
+| `lora.yaml`, `lora-smoke.yaml` | PE-CoPT with LoRA on the query and value projections (WavLM; see [docs/lora.md](docs/lora.md)) | method slot |
+| `adapter.yaml` | PE-CoPT residual adapters (template, not implemented yet) | method slot |
 | `smoke-1h.yaml` | 1 h selection, 68 updates, ER-only benchmark, the 200 h k-means; tag `smoke` | `…-si-ta-1h-v2-smoke` |
 
 ```bash
@@ -646,6 +647,7 @@ params-data.yaml            shared data selection + sharding
 params-<model>.yaml         one per model: base, objective, cluster, selection, benchmark
 configs/variants/           overlays: cnn, homog, adapter / lora / gclora (+ gclora-*), smoke-1h
 docs/gc-lora.md             GC-LoRA continued pre-training: placement, runs, checkpoints, checks
+docs/lora.md                LoRA continued pre-training: targets, WavLM patch, checkpoints
 src/pipeline/
   train.py                  CLI entry point; dispatches on objective family
   common/                   infra used everywhere (no model/family logic)
@@ -659,7 +661,7 @@ src/pipeline/
     contrastive.py             XLS-R / wav2vec2
     masked_model.py            backbone + linear cluster-id head
     language_batching.py       language-homogeneous updates (homog)
-  pecopt/                   full_copt (default), GC-LoRA (gc_lora.py), adapter / LoRA templates
+  pecopt/                   full_copt (default), GC-LoRA (gc_lora.py), LoRA (lora.py), adapter template
   data/                     snapshot_catalog / drive_index / select / materialise / shard
   labels/                   fit_kmeans / assign_cluster_labels / layer_features (k-means targets)
   eval/                     select_checkpoint / benchmark (+ slsb.py) / report / layer_drift

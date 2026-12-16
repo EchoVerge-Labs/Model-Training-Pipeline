@@ -1,8 +1,8 @@
-"""PE-CoPT (parameter-efficient continued pre-training): config and method templates.
+"""PE-CoPT (parameter-efficient continued pre-training): config and methods.
 
-Only `full_copt` (the default) does anything today. residual_adapter, lora and gc_lora are
-placeholder templates -- each module says what it will do and raises NotImplementedError.
-They get implemented after the full-CoPT refactor is merged and tested.
+`full_copt` (the default) adds nothing. `gc_lora` and `lora` freeze the encoder and train
+adapters inside it (WavLM only so far). `residual_adapter` is still a template: its module
+says what it will do and raises NotImplementedError.
 """
 
 import importlib
@@ -21,6 +21,11 @@ def apply_pecopt(model, config: PECoPTConfig) -> int:
     if not config.is_parameter_efficient:
         return 0
     return importlib.import_module(_METHOD_MODULES[config.method]).inject_into_model(model, config)
+
+
+def is_adapter_key(config: PECoPTConfig, key: str) -> bool:
+    """Whether a state_dict key belongs to the configured method's adapters."""
+    return importlib.import_module(_METHOD_MODULES[config.method]).is_adapter_key(key)
 
 
 def save_encoder(encoder, save_dir) -> dict | None:
@@ -78,6 +83,7 @@ __all__ = [
     "PECoPTConfig",
     "adapter_health",
     "apply_pecopt",
+    "is_adapter_key",
     "load_encoder_state",
     "save_encoder",
 ]

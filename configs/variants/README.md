@@ -9,7 +9,9 @@ resulting run name with `make name MODEL=<key> VARIANT=...`.
 |---|---|---|
 | `cnn.yaml` | the CNN feature encoder trains | `-cnn` |
 | `homog.yaml` | language-homogeneous updates | `-homog` |
-| `adapter.yaml` / `lora.yaml` | PE-CoPT method (templates, not implemented yet) | method slot |
+| `adapter.yaml` | PE-CoPT residual adapters (template, not implemented yet) | method slot |
+| `lora.yaml` | PE-CoPT with LoRA on every layer's query and value projections (WavLM; `docs/lora.md`) | method slot |
+| `lora-smoke.yaml` | after `smoke-1h.yaml`: a 20-update head warm-up | `-smoke` |
 | `gclora.yaml` | PE-CoPT with GC-LoRA on every attention output projection, plus LoRA on every CNN conv (`gc_lora_stem`) | method slot |
 | `gclora-lr3e-5.yaml` / `-lr6e-5` / `-lr1.2e-4` | GC-LoRA adapter LR pilots, 1,500 updates (500 head-only) | `-u1500`, `-lr…` |
 | `gclora-headonly.yaml` | pilot block with the head alone (adapters stay at zero): the floor | `-u1500`, `-headonly` |

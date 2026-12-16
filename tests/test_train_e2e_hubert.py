@@ -209,8 +209,13 @@ def test_a_pe_copt_method_stops_at_the_template_until_it_is_implemented(tmp_path
 
     base, shars, labels_path = _setup(tmp_path)
     params = _params(tmp_path, base, shars, labels_path, max_updates=2)
-    params.pretrain.pecopt = PECoPTConfig(method="lora")
+    params.pretrain.pecopt = PECoPTConfig(method="residual_adapter")
     with pytest.raises(NotImplementedError, match="template only"):
+        train(params)
+    # and an implemented method still refuses an encoder it cannot patch
+    params.pretrain.pecopt = PECoPTConfig(method="lora")
+    params.pretrain.output_dir = str(tmp_path / "lora")  # another method, another run folder
+    with pytest.raises(NotImplementedError, match="WavLM only"):
         train(params)
 
 

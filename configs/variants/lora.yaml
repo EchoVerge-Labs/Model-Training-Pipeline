@@ -1,5 +1,10 @@
-# PE-CoPT: lora instead of full continued pre-training. The method is a template and
-# raises NotImplementedError until it is implemented (src/pipeline/pecopt/).
+# PE-CoPT: LoRA on the query and value projections of every encoder layer, instead of full
+# continued pre-training (WavLM only so far; docs/lora.md). The encoder stays frozen, CNN
+# included. The values below are the defaults (pipeline.pecopt.config), spelt out so the
+# run's settings are visible here.
 pretrain:
   pecopt:
     method: lora
+    lora_rank: 8
+    lora_alpha: 16.0
+    lora_target_modules: [q_proj, v_proj]
