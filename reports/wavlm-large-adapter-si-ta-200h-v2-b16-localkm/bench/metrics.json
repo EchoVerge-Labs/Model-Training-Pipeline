@@ -1,0 +1,1252 @@
+{
+  "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+  "families": [
+    "asr",
+    "sid",
+    "er",
+    "sd",
+    "asv",
+    "ic"
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "protocol": "v0.5",
+  "slsb_version": "0.5.4",
+  "slsb_commit": "45f3fe55063c4d811c7a2353c6674341e49bb570",
+  "layer_norm": true,
+  "upstream_loader": "pecopt:residual_adapter:v1",
+  "adapter_sha256": "fe79fc90e4c7d196e54074d39a6c7769e67f82215c447def8234dfb21a3634b0",
+  "params": {
+    "upstream": {
+      "layer_norm": true
+    },
+    "utterance": {
+      "batch_size": 32,
+      "lr_grid": [
+        0.01,
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 200,
+      "patience": 20
+    },
+    "asr": {
+      "hidden_size": 1024,
+      "rnn_layers": 2,
+      "dropout": 0.2,
+      "max_items": 32,
+      "max_frames": 12000,
+      "grad_clip": 1.0,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 60,
+      "patience": 8
+    },
+    "sd": {
+      "head": "stats",
+      "embedding_size": 256,
+      "margin": 0.4,
+      "scale": 30.0,
+      "window_seconds": 1.5,
+      "hop_seconds": 0.75,
+      "min_train_seconds": 1.0,
+      "batch_size": 64,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 30,
+      "patience": 5,
+      "collar": 0.25,
+      "thresholds": {
+        "start": 0.05,
+        "stop": 1.0,
+        "num": 20
+      },
+      "layer_mix": {
+        "batch_size": 32,
+        "lr_grid": [
+          0.001
+        ],
+        "max_epochs": 100,
+        "patience": 10
+      }
+    },
+    "asv": {
+      "head": "stats",
+      "embedding_size": 256,
+      "margin": 0.4,
+      "scale": 30.0,
+      "crop_frames": 200,
+      "batch_size": 64,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 40,
+      "patience": 6,
+      "layer_mix_clips_per_speaker": 30,
+      "layer_mix": {
+        "batch_size": 32,
+        "lr_grid": [
+          0.001
+        ],
+        "max_epochs": 100,
+        "patience": 10
+      }
+    }
+  },
+  "results": [
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.654891304347826,
+        "cer": 0.17076167076167076
+      },
+      "perf": {
+        "train_seconds": 1304.2438135147095,
+        "peak_gpu_gb": 5.83122432,
+        "feature_seconds": 128.1214792728424
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 21,
+        "dev_cer": 0.1826007564888483
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.6634316770186336,
+        "cer": 0.17296004138109403
+      },
+      "perf": {
+        "train_seconds": 566.3139007091522,
+        "peak_gpu_gb": 5.492728832,
+        "feature_seconds": 128.1214792728424
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 17,
+        "dev_cer": 0.18247032737707056
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.6420807453416149,
+        "cer": 0.1684339842234579
+      },
+      "perf": {
+        "train_seconds": 576.7302424907684,
+        "peak_gpu_gb": 5.494368768,
+        "feature_seconds": 128.1214792728424
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 17,
+        "dev_cer": 0.1892526411895135
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.799375,
+        "cer": 0.28898066933492295
+      },
+      "perf": {
+        "train_seconds": 716.3498377799988,
+        "peak_gpu_gb": 5.91672576,
+        "feature_seconds": 58.08243131637573
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 40,
+        "dev_cer": 0.27157504984334946
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.776875,
+        "cer": 0.2803372221749127
+      },
+      "perf": {
+        "train_seconds": 295.78366684913635,
+        "peak_gpu_gb": 5.581023232,
+        "feature_seconds": 58.08243131637573
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 22,
+        "dev_cer": 0.26046710338934775
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.799375,
+        "cer": 0.2916205398961083
+      },
+      "perf": {
+        "train_seconds": 352.67206168174744,
+        "peak_gpu_gb": 5.580975104,
+        "feature_seconds": 58.08243131637573
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 28,
+        "dev_cer": 0.2740672173170037
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.16015376458112407
+      },
+      "perf": {
+        "train_seconds": 135.30647802352905,
+        "peak_gpu_gb": 1.4804992,
+        "feature_seconds": 2135.750450849533
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 16,
+        "dev_eer": 0.10037037037037036,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0082,
+          0.0228,
+          0.0783,
+          0.156,
+          0.1688,
+          0.1467,
+          0.1488,
+          0.09,
+          0.0244,
+          0.0219,
+          0.0128,
+          0.0088,
+          0.0078,
+          0.0081,
+          0.0084,
+          0.0086,
+          0.0087,
+          0.0087,
+          0.0088,
+          0.0089,
+          0.0089,
+          0.0088,
+          0.0086,
+          0.009,
+          0.0092
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.15490455991516439
+      },
+      "perf": {
+        "train_seconds": 63.69664764404297,
+        "peak_gpu_gb": 1.4804992,
+        "feature_seconds": 2135.750450849533
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 11,
+        "dev_eer": 0.09925925925925927,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0082,
+          0.0228,
+          0.0783,
+          0.156,
+          0.1688,
+          0.1467,
+          0.1488,
+          0.09,
+          0.0244,
+          0.0219,
+          0.0128,
+          0.0088,
+          0.0078,
+          0.0081,
+          0.0084,
+          0.0086,
+          0.0087,
+          0.0087,
+          0.0088,
+          0.0089,
+          0.0089,
+          0.0088,
+          0.0086,
+          0.009,
+          0.0092
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.1376458112407211
+      },
+      "perf": {
+        "train_seconds": 48.89223551750183,
+        "peak_gpu_gb": 1.484859392,
+        "feature_seconds": 2135.750450849533
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 7,
+        "dev_eer": 0.10055555555555558,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0082,
+          0.0228,
+          0.0783,
+          0.156,
+          0.1688,
+          0.1467,
+          0.1488,
+          0.09,
+          0.0244,
+          0.0219,
+          0.0128,
+          0.0088,
+          0.0078,
+          0.0081,
+          0.0084,
+          0.0086,
+          0.0087,
+          0.0087,
+          0.0088,
+          0.0089,
+          0.0089,
+          0.0088,
+          0.0086,
+          0.009,
+          0.0092
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.42839330974269485,
+        "macro_f1": 0.41903104866158036
+      },
+      "perf": {
+        "train_seconds": 23.019087314605713,
+        "peak_gpu_gb": 1.476358144,
+        "feature_seconds": 21.131142616271973
+      },
+      "details": {
+        "fold_accuracy": [
+          0.4516,
+          0.3382,
+          0.3812,
+          0.4651,
+          0.5058
+        ],
+        "fold_accuracy_std": 0.06039615866588549,
+        "fold_lr": [
+          0.001,
+          0.001,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.43495613274314504,
+        "macro_f1": 0.4238035853541436
+      },
+      "perf": {
+        "train_seconds": 6.578700304031372,
+        "peak_gpu_gb": 1.476315136,
+        "feature_seconds": 21.131142616271973
+      },
+      "details": {
+        "fold_accuracy": [
+          0.4032,
+          0.3578,
+          0.3614,
+          0.5233,
+          0.5291
+        ],
+        "fold_accuracy_std": 0.07618396373774636,
+        "fold_lr": [
+          0.001,
+          0.001,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.41458045058731197,
+        "macro_f1": 0.3864060669727664
+      },
+      "perf": {
+        "train_seconds": 6.53702974319458,
+        "peak_gpu_gb": 1.476315136,
+        "feature_seconds": 21.131142616271973
+      },
+      "details": {
+        "fold_accuracy": [
+          0.414,
+          0.3382,
+          0.3614,
+          0.5581,
+          0.4012
+        ],
+        "fold_accuracy_std": 0.0767435005386463,
+        "fold_lr": [
+          0.001,
+          0.001,
+          0.001,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9180318288027838,
+        "macro_f1": 0.8775891021307034
+      },
+      "perf": {
+        "train_seconds": 260.135427236557,
+        "peak_gpu_gb": 2.109479936,
+        "feature_seconds": 196.97223806381226
+      },
+      "details": {
+        "fold_accuracy": [
+          0.991,
+          0.8801,
+          0.872,
+          0.953,
+          0.894
+        ],
+        "fold_accuracy_std": 0.04623302621037757,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.001
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.910022270520976,
+        "macro_f1": 0.8730321912712633
+      },
+      "perf": {
+        "train_seconds": 30.163983821868896,
+        "peak_gpu_gb": 2.109428736,
+        "feature_seconds": 196.97223806381226
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9828,
+          0.8781,
+          0.8715,
+          0.9208,
+          0.8969
+        ],
+        "fold_accuracy_std": 0.040245813109525116,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.001
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9148268994353013,
+        "macro_f1": 0.8633230582518069
+      },
+      "perf": {
+        "train_seconds": 40.82469987869263,
+        "peak_gpu_gb": 2.109428736,
+        "feature_seconds": 196.97223806381226
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9888,
+          0.8555,
+          0.8732,
+          0.9561,
+          0.9005
+        ],
+        "fold_accuracy_std": 0.05025814205316373,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.001
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6828865063266685,
+        "macro_f1": 0.545168226547853
+      },
+      "perf": {
+        "train_seconds": 11.439101696014404,
+        "peak_gpu_gb": 1.4049792,
+        "feature_seconds": 12.341350317001343
+      },
+      "details": {
+        "fold_accuracy": [
+          0.6154,
+          0.7067,
+          0.8235,
+          0.5275,
+          0.7414
+        ],
+        "fold_accuracy_std": 0.10244739245269616,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6774285565685159,
+        "macro_f1": 0.5398785235561655
+      },
+      "perf": {
+        "train_seconds": 3.3820998668670654,
+        "peak_gpu_gb": 1.404928,
+        "feature_seconds": 12.341350317001343
+      },
+      "details": {
+        "fold_accuracy": [
+          0.7473,
+          0.7067,
+          0.6941,
+          0.5495,
+          0.6897
+        ],
+        "fold_accuracy_std": 0.06713668277346954,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6858991448038101,
+        "macro_f1": 0.5417354271135241
+      },
+      "perf": {
+        "train_seconds": 3.10265851020813,
+        "peak_gpu_gb": 1.404928,
+        "feature_seconds": 12.341350317001343
+      },
+      "details": {
+        "fold_accuracy": [
+          0.7473,
+          0.6667,
+          0.7765,
+          0.5495,
+          0.6897
+        ],
+        "fold_accuracy_std": 0.07870154513261508,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.4165728153174916,
+        "macro_f1": 0.39759189118912863
+      },
+      "perf": {
+        "train_seconds": 71.32279086112976,
+        "peak_gpu_gb": 1.535552512,
+        "feature_seconds": 65.57155990600586
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3333,
+          0.4296,
+          0.4124,
+          0.476,
+          0.4316
+        ],
+        "fold_accuracy_std": 0.04663687138634652,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.4261072673816403,
+        "macro_f1": 0.4047161455084101
+      },
+      "perf": {
+        "train_seconds": 9.90751338005066,
+        "peak_gpu_gb": 1.535419392,
+        "feature_seconds": 65.57155990600586
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3503,
+          0.4261,
+          0.4192,
+          0.5103,
+          0.4246
+        ],
+        "fold_accuracy_std": 0.050742855402280844,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.4167095599268108,
+        "macro_f1": 0.4015903202227625
+      },
+      "perf": {
+        "train_seconds": 10.258209466934204,
+        "peak_gpu_gb": 1.535419392,
+        "feature_seconds": 65.57155990600586
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3197,
+          0.4158,
+          0.4021,
+          0.4863,
+          0.4596
+        ],
+        "fold_accuracy_std": 0.05710978723762384,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 0,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.09246353809161174
+      },
+      "perf": {
+        "train_seconds": 452.33622646331787,
+        "peak_gpu_gb": 1.57371648,
+        "feature_seconds": 915.4879908561707
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 13,
+        "threshold": 0.39999999999999997,
+        "dev_der": 0.04041581428810346,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.08298836613969496,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0063,
+          0.0248,
+          0.0802,
+          0.1903,
+          0.1983,
+          0.1474,
+          0.1433,
+          0.0681,
+          0.0152,
+          0.0157,
+          0.009,
+          0.0063,
+          0.0063,
+          0.0068,
+          0.0071,
+          0.0073,
+          0.0074,
+          0.0075,
+          0.0076,
+          0.0076,
+          0.0077,
+          0.0075,
+          0.0073,
+          0.0074,
+          0.0075
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 1,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.06755549615571288
+      },
+      "perf": {
+        "train_seconds": 260.0529522895813,
+        "peak_gpu_gb": 1.575811584,
+        "feature_seconds": 915.4879908561707
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 14,
+        "threshold": 0.35,
+        "dev_der": 0.03686033553746647,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.05808032420379607,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0063,
+          0.0248,
+          0.0802,
+          0.1903,
+          0.1983,
+          0.1474,
+          0.1433,
+          0.0681,
+          0.0152,
+          0.0157,
+          0.009,
+          0.0063,
+          0.0063,
+          0.0068,
+          0.0071,
+          0.0073,
+          0.0074,
+          0.0075,
+          0.0076,
+          0.0076,
+          0.0077,
+          0.0075,
+          0.0073,
+          0.0074,
+          0.0075
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 2,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.060893702985691925
+      },
+      "perf": {
+        "train_seconds": 136.9137647151947,
+        "peak_gpu_gb": 1.580202496,
+        "feature_seconds": 915.4879908561707
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 5,
+        "threshold": 0.44999999999999996,
+        "dev_der": 0.0427957503126785,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.05141853103377512,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0063,
+          0.0248,
+          0.0802,
+          0.1903,
+          0.1983,
+          0.1474,
+          0.1433,
+          0.0681,
+          0.0152,
+          0.0157,
+          0.009,
+          0.0063,
+          0.0063,
+          0.0068,
+          0.0071,
+          0.0073,
+          0.0074,
+          0.0075,
+          0.0076,
+          0.0076,
+          0.0077,
+          0.0075,
+          0.0073,
+          0.0074,
+          0.0075
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 0,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.042218817200119316
+      },
+      "perf": {
+        "train_seconds": 452.33622646331787,
+        "peak_gpu_gb": 1.560248832,
+        "feature_seconds": 1.2159347534179688e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 13,
+        "threshold": 0.3,
+        "dev_der": 0.06501500665446047,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.033332282625203734,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0063,
+          0.0248,
+          0.0802,
+          0.1903,
+          0.1983,
+          0.1474,
+          0.1433,
+          0.0681,
+          0.0152,
+          0.0157,
+          0.009,
+          0.0063,
+          0.0063,
+          0.0068,
+          0.0071,
+          0.0073,
+          0.0074,
+          0.0075,
+          0.0076,
+          0.0076,
+          0.0077,
+          0.0075,
+          0.0073,
+          0.0074,
+          0.0075
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 1,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.031291998475518
+      },
+      "perf": {
+        "train_seconds": 260.0529522895813,
+        "peak_gpu_gb": 1.560248832,
+        "feature_seconds": 1.2159347534179688e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 14,
+        "threshold": 0.3,
+        "dev_der": 0.06056050318420572,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.022405463900602423,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0063,
+          0.0248,
+          0.0802,
+          0.1903,
+          0.1983,
+          0.1474,
+          0.1433,
+          0.0681,
+          0.0152,
+          0.0157,
+          0.009,
+          0.0063,
+          0.0063,
+          0.0068,
+          0.0071,
+          0.0073,
+          0.0074,
+          0.0075,
+          0.0076,
+          0.0076,
+          0.0077,
+          0.0075,
+          0.0073,
+          0.0074,
+          0.0075
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 2,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.024686865097672823
+      },
+      "perf": {
+        "train_seconds": 136.9137647151947,
+        "peak_gpu_gb": 1.560248832,
+        "feature_seconds": 1.2159347534179688e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.001,
+        "best_epoch": 5,
+        "threshold": 0.35,
+        "dev_der": 0.0631273016299334,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.01580033052275724,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.0063,
+          0.0248,
+          0.0802,
+          0.1903,
+          0.1983,
+          0.1474,
+          0.1433,
+          0.0681,
+          0.0152,
+          0.0157,
+          0.009,
+          0.0063,
+          0.0063,
+          0.0068,
+          0.0071,
+          0.0073,
+          0.0074,
+          0.0075,
+          0.0076,
+          0.0076,
+          0.0077,
+          0.0075,
+          0.0073,
+          0.0074,
+          0.0075
+        ]
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.8231009365244537,
+        "macro_f1": 0.7955669539266748
+      },
+      "perf": {
+        "train_seconds": 31.308634281158447,
+        "peak_gpu_gb": 1.878363648,
+        "feature_seconds": 582.8895707130432
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 44,
+        "dev_accuracy": 0.8201701093560145
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.8210197710718002,
+        "macro_f1": 0.7974897168463979
+      },
+      "perf": {
+        "train_seconds": 10.200255155563354,
+        "peak_gpu_gb": 1.877714432,
+        "feature_seconds": 582.8895707130432
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 47,
+        "dev_accuracy": 0.8226002430133658
+      }
+    },
+    {
+      "upstream": "models/wavlm-large-adapter-si-ta-200h-v2-b16-localkm/selected",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.8199791883454735,
+        "macro_f1": 0.7967344565142837
+      },
+      "perf": {
+        "train_seconds": 11.043088674545288,
+        "peak_gpu_gb": 1.877714432,
+        "feature_seconds": 582.8895707130432
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 49,
+        "dev_accuracy": 0.8213851761846902
+      }
+    }
+  ]
+}
