@@ -232,6 +232,14 @@ class PretrainConfig(BaseModel):
                     f"milestone checkpoint {m} is not a multiple of save_every_updates "
                     f"({self.save_every_updates}); checkpoints are only written on those steps"
                 )
+        if self.pecopt.method != "full_copt" and not self.freeze_feature_encoder:
+            # inject_into_model freezes the whole encoder, CNN included, so the run would
+            # be named "-cnn" while its CNN never trains.
+            raise ValueError(
+                f"pecopt.method {self.pecopt.method} trains only its adapters, so the CNN "
+                "stays frozen: drop configs/variants/cnn.yaml (freeze_feature_encoder: false); "
+                "pecopt.gc_lora_stem: true adapts the CNN with LoRA instead"
+            )
         lo, hi = self.min_gumbel_temperature, self.max_gumbel_temperature
         if lo is not None and hi is not None and lo > hi:
             raise ValueError(
@@ -582,6 +590,7 @@ class Params(BaseModel):
         ):
             for key in keys:
                 (dump.get(section) or {}).pop(key, None)
+        dump["pretrain"]["pecopt"] = self.pretrain.pecopt.fingerprint_dump()
         return dump
 
     @model_validator(mode="after")
@@ -594,6 +603,14 @@ class Params(BaseModel):
             if missing:
                 raise ValueError(
                     f"model_key={self.model_key!r} needs pretrain.{', pretrain.'.join(missing)}"
+                )
+            pe = self.pretrain.pecopt
+            if pe.is_parameter_efficient and pe.head_warmup_updates:
+                # the contrastive heads are pretrained and stay frozen: a warm-up would only
+                # hold the adapters still for that many updates
+                raise ValueError(
+                    f"model_key={self.model_key!r}: a PE-CoPT run trains only its adapters, so "
+                    f"pretrain.pecopt.head_warmup_updates must be 0, not {pe.head_warmup_updates}"
                 )
         return self
 

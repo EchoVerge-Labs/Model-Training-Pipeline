@@ -1,0 +1,9 @@
+# GC-LoRA plus plain LoRA on every CNN conv, as the official recipes adapt Whisper's conv
+# stem (498,448 adapter params on WavLM-Large instead of 404,160). The CNN's own weights stay
+# frozen, but its output (h0) moves. Same LR and schedule as the main GC-LoRA run; tells
+# what the stem LoRA adds. About 20% slower: the backward pass runs through the CNN.
+tag: stem
+pretrain:
+  pecopt:
+    method: gc_lora
+    gc_lora_stem: true

@@ -1,0 +1,1252 @@
+{
+  "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+  "families": [
+    "asr",
+    "sid",
+    "er",
+    "sd",
+    "asv",
+    "ic"
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "protocol": "v0.5",
+  "slsb_version": "0.5.3",
+  "slsb_commit": "45f3fe55063c4d811c7a2353c6674341e49bb570",
+  "layer_norm": true,
+  "upstream_loader": "pecopt:gc_lora:v1",
+  "adapter_sha256": "0895fc14adf8ba83ccb114b8913d9b3d8fc84cfdfbf021592770a1d7407d517d",
+  "params": {
+    "upstream": {
+      "layer_norm": true
+    },
+    "utterance": {
+      "batch_size": 32,
+      "lr_grid": [
+        0.01,
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 200,
+      "patience": 20
+    },
+    "asr": {
+      "hidden_size": 1024,
+      "rnn_layers": 2,
+      "dropout": 0.2,
+      "max_items": 32,
+      "max_frames": 12000,
+      "grad_clip": 1.0,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 60,
+      "patience": 8
+    },
+    "sd": {
+      "head": "stats",
+      "embedding_size": 256,
+      "margin": 0.4,
+      "scale": 30.0,
+      "window_seconds": 1.5,
+      "hop_seconds": 0.75,
+      "min_train_seconds": 1.0,
+      "batch_size": 64,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 30,
+      "patience": 5,
+      "collar": 0.25,
+      "thresholds": {
+        "start": 0.05,
+        "stop": 1.0,
+        "num": 20
+      },
+      "layer_mix": {
+        "batch_size": 32,
+        "lr_grid": [
+          0.001
+        ],
+        "max_epochs": 100,
+        "patience": 10
+      }
+    },
+    "asv": {
+      "head": "stats",
+      "embedding_size": 256,
+      "margin": 0.4,
+      "scale": 30.0,
+      "crop_frames": 200,
+      "batch_size": 64,
+      "lr_grid": [
+        0.001,
+        0.0001
+      ],
+      "max_epochs": 40,
+      "patience": 6,
+      "layer_mix_clips_per_speaker": 30,
+      "layer_mix": {
+        "batch_size": 32,
+        "lr_grid": [
+          0.001
+        ],
+        "max_epochs": 100,
+        "patience": 10
+      }
+    }
+  },
+  "results": [
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.654891304347826,
+        "cer": 0.17121427647743437
+      },
+      "perf": {
+        "train_seconds": 1200.7375710010529,
+        "peak_gpu_gb": 5.829338112,
+        "feature_seconds": 75.80339336395264
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 12,
+        "dev_cer": 0.17660101734707187
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.6494565217391305,
+        "cer": 0.16927453769559034
+      },
+      "perf": {
+        "train_seconds": 546.7891130447388,
+        "peak_gpu_gb": 5.491163648,
+        "feature_seconds": 75.80339336395264
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 16,
+        "dev_cer": 0.1788183122472936
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "asr",
+      "language": "sinhala",
+      "name": "asr_sinhala",
+      "kind": "asr",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.6455745341614907,
+        "cer": 0.16533040217250744
+      },
+      "perf": {
+        "train_seconds": 561.4082238674164,
+        "peak_gpu_gb": 5.49248256,
+        "feature_seconds": 75.80339336395264
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 16,
+        "dev_cer": 0.17764445024129386
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.814375,
+        "cer": 0.29830537341394875
+      },
+      "perf": {
+        "train_seconds": 826.0458447933197,
+        "peak_gpu_gb": 5.914839552,
+        "feature_seconds": 31.714470863342285
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 23,
+        "dev_cer": 0.27228709769296494
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.8075,
+        "cer": 0.2892787192369923
+      },
+      "perf": {
+        "train_seconds": 394.1981682777405,
+        "peak_gpu_gb": 5.578929664,
+        "feature_seconds": 31.714470863342285
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 32,
+        "dev_cer": 0.26708914839077186
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "asr",
+      "language": "tamil",
+      "name": "asr_tamil",
+      "kind": "asr",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "wer": 0.8,
+        "cer": 0.28493570637826793
+      },
+      "perf": {
+        "train_seconds": 277.99567461013794,
+        "peak_gpu_gb": 5.578864128,
+        "feature_seconds": 31.714470863342285
+      },
+      "details": {
+        "lr": 0.001,
+        "best_epoch": 20,
+        "dev_cer": 0.2640273426374252
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.13096500530222696
+      },
+      "perf": {
+        "train_seconds": 91.3627519607544,
+        "peak_gpu_gb": 1.478612992,
+        "feature_seconds": 969.1855418682098
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 4,
+        "dev_eer": 0.12166666666666669,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0166,
+          0.0872,
+          0.1192,
+          0.116,
+          0.1544,
+          0.2218,
+          0.1261,
+          0.0284,
+          0.0148,
+          0.0097,
+          0.0069,
+          0.0064,
+          0.0064,
+          0.0066,
+          0.0066,
+          0.0066,
+          0.0066,
+          0.0067,
+          0.007,
+          0.0061,
+          0.0069,
+          0.0074,
+          0.0085,
+          0.0085,
+          0.0086
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.11855779427359492
+      },
+      "perf": {
+        "train_seconds": 113.0060875415802,
+        "peak_gpu_gb": 1.478612992,
+        "feature_seconds": 969.1855418682098
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 18,
+        "dev_eer": 0.1188888888888889,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0166,
+          0.0872,
+          0.1192,
+          0.116,
+          0.1544,
+          0.2218,
+          0.1261,
+          0.0284,
+          0.0148,
+          0.0097,
+          0.0069,
+          0.0064,
+          0.0064,
+          0.0066,
+          0.0066,
+          0.0066,
+          0.0066,
+          0.0067,
+          0.007,
+          0.0061,
+          0.0069,
+          0.0074,
+          0.0085,
+          0.0085,
+          0.0086
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "asv",
+      "language": "tamil",
+      "name": "asv_tamil",
+      "kind": "verification",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint",
+      "metrics": {
+        "eer": 0.11874337221633083
+      },
+      "perf": {
+        "train_seconds": 93.87458348274231,
+        "peak_gpu_gb": 1.482973184,
+        "feature_seconds": 969.1855418682098
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 14,
+        "dev_eer": 0.11499999999999999,
+        "train_speakers": 80,
+        "layer_weights": [
+          0.0166,
+          0.0872,
+          0.1192,
+          0.116,
+          0.1544,
+          0.2218,
+          0.1261,
+          0.0284,
+          0.0148,
+          0.0097,
+          0.0069,
+          0.0064,
+          0.0064,
+          0.0066,
+          0.0066,
+          0.0066,
+          0.0066,
+          0.0067,
+          0.007,
+          0.0061,
+          0.0069,
+          0.0074,
+          0.0085,
+          0.0085,
+          0.0086
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.3732127702863398,
+        "macro_f1": 0.362553701480428
+      },
+      "perf": {
+        "train_seconds": 25.061757802963257,
+        "peak_gpu_gb": 1.474471936,
+        "feature_seconds": 12.196885585784912
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3763,
+          0.2941,
+          0.3119,
+          0.3721,
+          0.5116
+        ],
+        "fold_accuracy_std": 0.07640341684272663,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.001
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.3823547543845775,
+        "macro_f1": 0.37273574769138357
+      },
+      "perf": {
+        "train_seconds": 6.559781789779663,
+        "peak_gpu_gb": 1.474428928,
+        "feature_seconds": 12.196885585784912
+      },
+      "details": {
+        "fold_accuracy": [
+          0.371,
+          0.3088,
+          0.3366,
+          0.3953,
+          0.5
+        ],
+        "fold_accuracy_std": 0.06578171975068055,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.001
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "er",
+      "language": "tamil",
+      "name": "er_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "speaker_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.36663216473891336,
+        "macro_f1": 0.34947551351593387
+      },
+      "perf": {
+        "train_seconds": 5.55701756477356,
+        "peak_gpu_gb": 1.474428928,
+        "feature_seconds": 12.196885585784912
+      },
+      "details": {
+        "fold_accuracy": [
+          0.3548,
+          0.2941,
+          0.2772,
+          0.4128,
+          0.4942
+        ],
+        "fold_accuracy_std": 0.07973857036350088,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.001
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9141527604645333,
+        "macro_f1": 0.8695023731416704
+      },
+      "perf": {
+        "train_seconds": 301.4319667816162,
+        "peak_gpu_gb": 2.107593728,
+        "feature_seconds": 111.33001255989075
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9866,
+          0.841,
+          0.8709,
+          0.9481,
+          0.9243
+        ],
+        "fold_accuracy_std": 0.052393320857955575,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9067954113265634,
+        "macro_f1": 0.8610212682167717
+      },
+      "perf": {
+        "train_seconds": 46.939746618270874,
+        "peak_gpu_gb": 2.107542528,
+        "feature_seconds": 111.33001255989075
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9843,
+          0.8449,
+          0.8692,
+          0.9134,
+          0.9221
+        ],
+        "fold_accuracy_std": 0.04802894533368102,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "ic_banking",
+      "language": "sinhala",
+      "name": "ic_banking_sinhala",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.9150971857461387,
+        "macro_f1": 0.870240510699046
+      },
+      "perf": {
+        "train_seconds": 24.795785427093506,
+        "peak_gpu_gb": 2.107542528,
+        "feature_seconds": 111.33001255989075
+      },
+      "details": {
+        "fold_accuracy": [
+          0.9836,
+          0.8489,
+          0.8686,
+          0.9487,
+          0.9257
+        ],
+        "fold_accuracy_std": 0.04994977961134978,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.5848595650461776,
+        "macro_f1": 0.477977019991804
+      },
+      "perf": {
+        "train_seconds": 6.287001132965088,
+        "peak_gpu_gb": 1.403092992,
+        "feature_seconds": 6.768624782562256
+      },
+      "details": {
+        "fold_accuracy": [
+          0.6044,
+          0.6133,
+          0.6588,
+          0.4615,
+          0.5862
+        ],
+        "fold_accuracy_std": 0.0661407441916909,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.5930277511535118,
+        "macro_f1": 0.45498609787972927
+      },
+      "perf": {
+        "train_seconds": 1.48189115524292,
+        "peak_gpu_gb": 1.403041792,
+        "feature_seconds": 6.768624782562256
+      },
+      "details": {
+        "fold_accuracy": [
+          0.6044,
+          0.64,
+          0.6353,
+          0.5165,
+          0.569
+        ],
+        "fold_accuracy_std": 0.045956668607840756,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "ic_banking",
+      "language": "tamil",
+      "name": "ic_banking_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.6085404304958058,
+        "macro_f1": 0.47455580581943213
+      },
+      "perf": {
+        "train_seconds": 5.271154403686523,
+        "peak_gpu_gb": 1.403041792,
+        "feature_seconds": 6.768624782562256
+      },
+      "details": {
+        "fold_accuracy": [
+          0.5824,
+          0.6267,
+          0.7294,
+          0.4835,
+          0.6207
+        ],
+        "fold_accuracy_std": 0.07924573684646369,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.33186434725221675,
+        "macro_f1": 0.3115348119680343
+      },
+      "perf": {
+        "train_seconds": 33.992271423339844,
+        "peak_gpu_gb": 1.533666304,
+        "feature_seconds": 34.61999225616455
+      },
+      "details": {
+        "fold_accuracy": [
+          0.2653,
+          0.323,
+          0.3471,
+          0.3836,
+          0.3404
+        ],
+        "fold_accuracy_std": 0.03868918848805145,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.31202086763097747,
+        "macro_f1": 0.2943086905897621
+      },
+      "perf": {
+        "train_seconds": 13.884081840515137,
+        "peak_gpu_gb": 1.533533184,
+        "feature_seconds": 34.61999225616455
+      },
+      "details": {
+        "fold_accuracy": [
+          0.2415,
+          0.3024,
+          0.2749,
+          0.3904,
+          0.3509
+        ],
+        "fold_accuracy_std": 0.053099644572727984,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "ic_health",
+      "language": "tamil",
+      "name": "ic_health_tamil",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "sentence_disjoint_5fold",
+      "metrics": {
+        "accuracy": 0.328421302919372,
+        "macro_f1": 0.3079822281691086
+      },
+      "perf": {
+        "train_seconds": 15.45302152633667,
+        "peak_gpu_gb": 1.533533184,
+        "feature_seconds": 34.61999225616455
+      },
+      "details": {
+        "fold_accuracy": [
+          0.2721,
+          0.3127,
+          0.3196,
+          0.3938,
+          0.3439
+        ],
+        "fold_accuracy_std": 0.04003297838929705,
+        "fold_lr": [
+          0.01,
+          0.01,
+          0.01,
+          0.01,
+          0.01
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 0,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.0652337678941794
+      },
+      "perf": {
+        "train_seconds": 485.8155725002289,
+        "peak_gpu_gb": 1.571830272,
+        "feature_seconds": 366.09292793273926
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 12,
+        "threshold": 0.5499999999999999,
+        "dev_der": 0.04376822187783804,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.055758595942262595,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.013,
+          0.0905,
+          0.1638,
+          0.1341,
+          0.1416,
+          0.2742,
+          0.072,
+          0.0125,
+          0.0082,
+          0.0055,
+          0.0051,
+          0.005,
+          0.005,
+          0.005,
+          0.0052,
+          0.0049,
+          0.005,
+          0.0051,
+          0.0058,
+          0.0048,
+          0.0055,
+          0.0062,
+          0.0074,
+          0.0074,
+          0.0073
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 1,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.060208139875403646
+      },
+      "perf": {
+        "train_seconds": 530.0628411769867,
+        "peak_gpu_gb": 1.574031872,
+        "feature_seconds": 366.09292793273926
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 24,
+        "threshold": 0.49999999999999994,
+        "dev_der": 0.04225634355135503,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.050732967923486846,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.013,
+          0.0905,
+          0.1638,
+          0.1341,
+          0.1416,
+          0.2742,
+          0.072,
+          0.0125,
+          0.0082,
+          0.0055,
+          0.0051,
+          0.005,
+          0.005,
+          0.005,
+          0.0052,
+          0.0049,
+          0.005,
+          0.0051,
+          0.0058,
+          0.0048,
+          0.0055,
+          0.0062,
+          0.0074,
+          0.0074,
+          0.0073
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "sd",
+      "language": "sinhala",
+      "name": "sd_sinhala",
+      "kind": "diarization",
+      "seed": 2,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.06351183885232096
+      },
+      "perf": {
+        "train_seconds": 359.8469202518463,
+        "peak_gpu_gb": 1.578422784,
+        "feature_seconds": 366.09292793273926
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 14,
+        "threshold": 0.5499999999999999,
+        "dev_der": 0.042455055350598105,
+        "missed": 0.009475171951916802,
+        "false_alarm": 0.0,
+        "confusion": 0.05403666690040416,
+        "test_recordings": 24,
+        "train_classes": 95,
+        "layer_weights": [
+          0.013,
+          0.0905,
+          0.1638,
+          0.1341,
+          0.1416,
+          0.2742,
+          0.072,
+          0.0125,
+          0.0082,
+          0.0055,
+          0.0051,
+          0.005,
+          0.005,
+          0.005,
+          0.0052,
+          0.0049,
+          0.005,
+          0.0051,
+          0.0058,
+          0.0048,
+          0.0055,
+          0.0062,
+          0.0074,
+          0.0074,
+          0.0073
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 0,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.03623837756473416
+      },
+      "perf": {
+        "train_seconds": 485.8155725002289,
+        "peak_gpu_gb": 1.55846912,
+        "feature_seconds": 1.1682510375976562e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 12,
+        "threshold": 0.49999999999999994,
+        "dev_der": 0.08059594268975592,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.027351842989818572,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.013,
+          0.0905,
+          0.1638,
+          0.1341,
+          0.1416,
+          0.2742,
+          0.072,
+          0.0125,
+          0.0082,
+          0.0055,
+          0.0051,
+          0.005,
+          0.005,
+          0.005,
+          0.0052,
+          0.0049,
+          0.005,
+          0.0051,
+          0.0058,
+          0.0048,
+          0.0055,
+          0.0062,
+          0.0074,
+          0.0074,
+          0.0073
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 1,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.030800348944263464
+      },
+      "perf": {
+        "train_seconds": 530.0628411769867,
+        "peak_gpu_gb": 1.55846912,
+        "feature_seconds": 1.1682510375976562e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 24,
+        "threshold": 0.44999999999999996,
+        "dev_der": 0.0843353236666242,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.021913814369347886,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.013,
+          0.0905,
+          0.1638,
+          0.1341,
+          0.1416,
+          0.2742,
+          0.072,
+          0.0125,
+          0.0082,
+          0.0055,
+          0.0051,
+          0.005,
+          0.005,
+          0.005,
+          0.0052,
+          0.0049,
+          0.005,
+          0.0051,
+          0.0058,
+          0.0048,
+          0.0055,
+          0.0062,
+          0.0074,
+          0.0074,
+          0.0073
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "sd",
+      "language": "tamil",
+      "name": "sd_tamil",
+      "kind": "diarization",
+      "seed": 2,
+      "status": "ok",
+      "split": "recording_disjoint",
+      "metrics": {
+        "der": 0.053214409547743785
+      },
+      "perf": {
+        "train_seconds": 359.8469202518463,
+        "peak_gpu_gb": 1.55846912,
+        "feature_seconds": 1.1682510375976562e-05
+      },
+      "details": {
+        "head": "stats",
+        "lr": 0.0001,
+        "best_epoch": 14,
+        "threshold": 0.44999999999999996,
+        "dev_der": 0.09089261480445503,
+        "missed": 0.008886534574915582,
+        "false_alarm": 0.0,
+        "confusion": 0.044327874972828196,
+        "test_recordings": 5,
+        "train_classes": 95,
+        "layer_weights": [
+          0.013,
+          0.0905,
+          0.1638,
+          0.1341,
+          0.1416,
+          0.2742,
+          0.072,
+          0.0125,
+          0.0082,
+          0.0055,
+          0.0051,
+          0.005,
+          0.005,
+          0.005,
+          0.0052,
+          0.0049,
+          0.005,
+          0.0051,
+          0.0058,
+          0.0048,
+          0.0055,
+          0.0062,
+          0.0074,
+          0.0074,
+          0.0073
+        ]
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 0,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.8740894901144641,
+        "macro_f1": 0.8537051998472782
+      },
+      "perf": {
+        "train_seconds": 96.15833473205566,
+        "peak_gpu_gb": 1.876583936,
+        "feature_seconds": 261.7186770439148
+      },
+      "details": {
+        "lr": 0.01,
+        "best_epoch": 198,
+        "dev_accuracy": 0.8469015795868773
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 1,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.8803329864724245,
+        "macro_f1": 0.8611967112329648
+      },
+      "perf": {
+        "train_seconds": 31.11890482902527,
+        "peak_gpu_gb": 1.87593472,
+        "feature_seconds": 261.7186770439148
+      },
+      "details": {
+        "lr": 0.01,
+        "best_epoch": 193,
+        "dev_accuracy": 0.8469015795868773
+      }
+    },
+    {
+      "upstream": "models/xlsr300m-gclora-si-ta-200h-v2/selected",
+      "task": "sid",
+      "language": "multilingual",
+      "name": "sid",
+      "kind": "classification",
+      "seed": 2,
+      "status": "ok",
+      "split": "video_disjoint_closed_set",
+      "metrics": {
+        "accuracy": 0.8751300728407908,
+        "macro_f1": 0.856621910451943
+      },
+      "perf": {
+        "train_seconds": 30.96602511405945,
+        "peak_gpu_gb": 1.87593472,
+        "feature_seconds": 261.7186770439148
+      },
+      "details": {
+        "lr": 0.01,
+        "best_epoch": 180,
+        "dev_accuracy": 0.8396111786148238
+      }
+    }
+  ]
+}
