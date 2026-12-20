@@ -544,6 +544,21 @@ checkpoint or Hugging Face id can be benchmarked with `UPSTREAM=` (results in
 `reports/<OUT or its path>/bench/`); it is logged to the leaderboard only with a row name,
 `NAME=`, so an ad-hoc checkpoint can never overwrite a run's row.
 
+## Gradient-based layer selection
+
+Analysis only, no training: before a PEFT run, `make grad-profile` measures how strongly the
+model's own SSL objective pulls on each encoder layer's attention projections (default `q_proj`
+and `v_proj`, the LoRA targets) on Sinhala and on Tamil. It ranks the 24 layers by RMS gradient
+(and mean |w·g|), and exports top-K selections for LoRA / GC-LoRA. No weight changes, and the
+run checks that. XLS-R / wav2vec2 only for now. The method, outputs and limitations are in
+[docs/gradient-layer-selection.md](docs/gradient-layer-selection.md).
+
+```bash
+make grad-profile                                 # Sinhala + Tamil + combined -> reports/grad-profile/<name>/
+make grad-profile LANGUAGE=tamil GRAD_ARGS="--targets out_proj"
+make grad-select DIR=reports/grad-profile/<name> K=6   # another top-K from the saved gradients
+```
+
 ## Where results go (DagsHub)
 
 Credentials: `DAGSHUB_USER` / `DAGSHUB_TOKEN` in `.env`. A run has the same name on both:
@@ -627,7 +642,7 @@ the catalog's md5 from the original lock; `make select` refuses to replace it.
 ## Testing
 
 ```bash
-make test     # pytest (GPU-only: builds models on CUDA, no CPU fallbacks)
+make test     # pytest (most training tests need CUDA; tests/test_grad_profile.py also runs on the CPU)
 make lint     # ruff check + format --check
 ```
 
@@ -640,6 +655,8 @@ Code is grouped by concern; a model differs from another only by its registry sp
 params-data.yaml            shared data selection + sharding
 params-<model>.yaml         one per model: base, objective, cluster, selection, benchmark
 configs/variants/           overlays: cnn, homog, adapter / lora / gclora, smoke-1h
+configs/grad-profile/       gradient layer-selection profiles (xlsr, smoke)
+docs/                       method notes (gradient-layer-selection.md)
 src/pipeline/
   train.py                  CLI entry point; dispatches on objective family
   common/                   infra used everywhere (no model/family logic)
@@ -657,6 +674,7 @@ src/pipeline/
   data/                     snapshot_catalog / drive_index / select / materialise / shard
   labels/                   fit_kmeans / assign_cluster_labels / layer_features (k-means targets)
   eval/                     select_checkpoint / benchmark (+ slsb.py) / report
+  gradprofile/              gradient sensitivity profiling and layer selection (analysis, no training)
 scripts/
   launch_pretrain.sh        torchrun wrapper (single- and multi-node)
   phase0_throughput.py      throughput / memory probe
