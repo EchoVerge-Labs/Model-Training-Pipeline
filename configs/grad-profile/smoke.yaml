@@ -1,0 +1,12 @@
+# A minutes-long check of the profiler end to end on the real checkpoint: 2 short batches
+# per language. Not an experiment -- its rankings mean nothing. Runs on the CPU by default,
+# so it never competes with a training job for the GPU.
+params: params-xlsr.yaml
+num_batches: 2
+batch_seconds: 20
+num_workers: 1
+device: cpu
+precision: fp32
+top_k: [2, 4]
+name: xlsr300m-smoke
+output_dir: logs/grad-profile/xlsr300m-smoke   # logs/ is git-ignored: smoke output is never committed

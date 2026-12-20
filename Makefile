@@ -1,4 +1,4 @@
-.PHONY: setup lint test check-slsb phase0 snapshot index select pull shard fit-kmeans labels train ckpt bench report name run-name all clean help
+.PHONY: setup lint test check-slsb phase0 snapshot index select pull shard fit-kmeans labels train ckpt bench report name run-name grad-profile grad-select all clean help
 
 # Load local credentials/config for recipes. Values already supplied by the
 # shell win over .env (make's own include would otherwise overwrite them, e.g.
@@ -137,6 +137,20 @@ bench:  ## SLSB benchmark -> reports/<run>/bench/ + one leaderboard row; FROZEN=
 report:  ## results table of the run vs its frozen baselines -> reports/<run>/results.md
 	$(REQUIRE_MODEL)
 	$(PYTHON) -m pipeline.eval.report --config $(CONFIG) $(RUN_ARGS)
+
+# ── Gradient layer selection (analysis only: no training) ──
+# Per-layer gradient sensitivity of the base model's attention projections under its own SSL
+# objective, for choosing where PEFT modules go (docs/gradient-layer-selection.md).
+# PROFILE= the profile config, LANGUAGE=sinhala|tamil|both, GRAD_ARGS= any other flags
+# (e.g. "--num-batches 32 --targets out_proj --device cuda --force").
+PROFILE ?= configs/grad-profile/xlsr.yaml
+
+grad-profile:  ## gradient sensitivity profile -> reports/grad-profile/<name>/ (PROFILE=, LANGUAGE=, GRAD_ARGS=)
+	$(PYTHON) -m pipeline.gradprofile.profile --config $(PROFILE) $(if $(LANGUAGE),--language $(LANGUAGE)) $(GRAD_ARGS)
+
+grad-select:  ## re-rank / re-select layers of a saved profile: DIR=reports/grad-profile/<name> K=4,8,12 [METRIC=] [TARGETS=]
+	$(if $(DIR),,$(error DIR is not set; e.g. `make grad-select DIR=reports/grad-profile/<name> K=6`))
+	$(PYTHON) -m pipeline.gradprofile.select $(DIR) $(if $(K),--top-k $(K)) $(if $(METRIC),--metric $(METRIC)) $(if $(TARGETS),--targets $(TARGETS))
 
 # ── Full pipeline ───────────────────────────────────
 

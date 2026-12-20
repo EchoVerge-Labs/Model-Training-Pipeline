@@ -1,0 +1,31 @@
+# Gradient sensitivity profiling of XLS-R 300M before any PEFT module is inserted
+# (pipeline.gradprofile.profile; docs/gradient-layer-selection.md). Every key can be
+# overridden on the command line; omitted keys take the defaults in
+# src/pipeline/gradprofile/config.py.
+
+# The model and its SSL objective: masking, negatives, diversity weight, Gumbel temperature,
+# base checkpoint and shards all come from this params file (+ overlays), as for `make train`.
+params: params-xlsr.yaml
+variants: []
+checkpoint: null          # null = pretrain.base_model (facebook/wav2vec2-xls-r-300m)
+
+# Calibration data: language-homogeneous batches from these shards (cuts need custom.language).
+shar_dir: null            # null = shard.output_dir of the params file (data A, data/shars/si-ta-200h)
+languages: [sinhala, tamil]   # or [sinhala] / [tamil]; both also gives the combined profile
+num_batches: 64           # per language
+batch_seconds: 200        # padded audio per batch = pretrain.per_device_max_seconds (one CoPT micro-batch)
+num_workers: 2
+seed: 0                   # data order, masks, negatives, Gumbel noise
+
+# What is scored. null = pretrain.pecopt.lora_target_modules (q_proj, v_proj).
+# For GC-LoRA, which adapts the attention output projection: [out_proj].
+targets: null
+metrics: [rms, taylor]    # the first one ranks; taylor = mean |w * g|
+top_k: [4, 8, 12]
+
+dropout: "off"            # off: every dropout 0; params: the params file's (LayerDrop is always 0)
+gumbel_temperature: null  # null = pretrain.max_gumbel_temperature (where CoPT starts)
+device: auto              # auto / cuda / cuda:N / cpu
+precision: null           # null = pretrain.precision (bf16); fp32 for exact gradients
+deterministic: true       # bit-identical reruns on the GPU (deterministic kernels; a little slower)
+output_dir: null          # null = reports/grad-profile/<derived name>
