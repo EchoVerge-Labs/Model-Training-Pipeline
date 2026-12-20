@@ -549,12 +549,14 @@ checkpoint or Hugging Face id can be benchmarked with `UPSTREAM=` (results in
 Analysis only, no training: before a PEFT run, `make grad-profile` measures how strongly the
 model's own SSL objective pulls on each encoder layer's attention projections (default `q_proj`
 and `v_proj`, the LoRA targets) on Sinhala and on Tamil. It ranks the 24 layers by RMS gradient
-(and mean |w·g|), and exports top-K selections for LoRA / GC-LoRA. No weight changes, and the
-run checks that. XLS-R / wav2vec2 only for now. The method, outputs and limitations are in
+(and mean |w·g|), and exports top-K selections for LoRA / GC-LoRA. No encoder weight changes,
+and the run checks that. XLS-R and WavLM; WavLM has no released masked-prediction head, so the
+new head alone is fitted on the frozen encoder first. The method, outputs and limitations are in
 [docs/gradient-layer-selection.md](docs/gradient-layer-selection.md).
 
 ```bash
 make grad-profile                                 # Sinhala + Tamil + combined -> reports/grad-profile/<name>/
+make grad-profile MODEL=wavlm                     # WavLM Large (head warm-up, then profile)
 make grad-profile LANGUAGE=tamil GRAD_ARGS="--targets out_proj"
 make grad-select DIR=reports/grad-profile/<name> K=6   # another top-K from the saved gradients
 ```
@@ -642,7 +644,7 @@ the catalog's md5 from the original lock; `make select` refuses to replace it.
 ## Testing
 
 ```bash
-make test     # pytest (most training tests need CUDA; tests/test_grad_profile.py also runs on the CPU)
+make test     # pytest (most training tests need CUDA; tests/test_grad_profile*.py also run on the CPU)
 make lint     # ruff check + format --check
 ```
 
@@ -655,7 +657,7 @@ Code is grouped by concern; a model differs from another only by its registry sp
 params-data.yaml            shared data selection + sharding
 params-<model>.yaml         one per model: base, objective, cluster, selection, benchmark
 configs/variants/           overlays: cnn, homog, adapter / lora / gclora, smoke-1h
-configs/grad-profile/       gradient layer-selection profiles (xlsr, smoke)
+configs/grad-profile/       gradient layer-selection profiles (xlsr, wavlm, smokes)
 docs/                       method notes (gradient-layer-selection.md)
 src/pipeline/
   train.py                  CLI entry point; dispatches on objective family

@@ -6,12 +6,16 @@ before any PEFT module exists, how strongly the model's **own self-supervised ob
 pulls on each layer's attention projections on Sinhala and on Tamil audio. Then it ranks
 the layers and exports a top-K selection.
 
-It is analysis only. Nothing is trained: there is no optimizer, no gradient clipping and no
-LR schedule, and the run fails if any weight changes by a single bit. LoRA, GC-LoRA and
-rank allocation are not part of this stage.
+It is analysis only. No encoder weight is trained: there is no optimizer for the encoder,
+no gradient clipping and no LR schedule, and the run fails if an encoder weight changes by
+a single bit. The one exception is WavLM's masked-prediction head, which does not exist in
+the released checkpoint and is fitted on its own first (see [WavLM: fitting the new head
+first](#wavlm-fitting-the-new-head-first)). LoRA, GC-LoRA and rank allocation are not part
+of this stage.
 
-Code: `src/pipeline/gradprofile/`. Config: `configs/grad-profile/`. Tests:
-`tests/test_grad_profile.py`.
+Models: XLS-R 300M (`configs/grad-profile/xlsr.yaml`) and WavLM Large
+(`configs/grad-profile/wavlm.yaml`). Code: `src/pipeline/gradprofile/`. Tests:
+`tests/test_grad_profile.py` (shared code and XLS-R), `tests/test_grad_profile_wavlm.py`.
 
 ## Method
 
@@ -22,18 +26,22 @@ For each calibration batch of one language:
    every batch is language-homogeneous, and normalised exactly as the checkpoint expects
    (`do_normalize`). A batch is packed by length up to `batch_seconds` of padded audio, the
    same way a CoPT micro-batch is packed up to `per_device_max_seconds`.
-2. **Forward.** XLS-R's native wav2vec 2.0 pre-training loss, as in continued pre-training
-   (`pipeline.training.contrastive`):
-   - the trainer's `compute_mask_and_negatives`, with the params file's `mask_time_prob`
-     and `mask_time_length`;
-   - `num_negatives` distractors;
-   - the contrastive loss plus `diversity_loss_weight` × the diversity loss;
-   - the Gumbel quantizer in sampling mode at the temperature CoPT starts from
-     (`max_gumbel_temperature`).
-3. **Normalise.** The summed loss is divided by the number of masked frames, which is the
-   trainer's per-update normalisation. Masks and negatives are drawn only from valid
-   (non-padded) frames, so padding contributes nothing, and a long batch does not get
-   larger gradients than a short one.
+2. **Forward.** The model's native pre-training loss, as its CoPT trainer computes it, with
+   the params file's `mask_time_prob` and `mask_time_length`:
+   - **XLS-R** (`pipeline.training.contrastive`): the trainer's
+     `compute_mask_and_negatives`; `num_negatives` distractors; the contrastive loss plus
+     `diversity_loss_weight` × the diversity loss; the Gumbel quantizer in sampling mode at
+     the temperature CoPT starts from (`max_gumbel_temperature`).
+   - **WavLM** (`pipeline.training.masked_prediction`): the trainer's `compute_mask`;
+     cross-entropy of the head's logits against the k-means cluster ids of the pipeline's
+     labels file (`pretrain.labels_path`, from `make fit-kmeans` / `make labels`); WavLM's
+     utterance mixing from the loader (`utterance_mix_prob`, labels stay the clean
+     utterance's).
+3. **Normalise** per masked frame, as the trainers do. XLS-R: the summed loss is divided by
+   the number of masked frames. WavLM: the cross-entropy is the mean over the masked,
+   labelled frames. Masks (and XLS-R's negatives) are drawn only from valid frames, and
+   padded frames carry no label, so padding contributes nothing and a long batch does not
+   get larger gradients than a short one.
 4. **Backward**, once.
 5. **Read** the gradient of each selected attention projection **weight matrix** in every
    one of the 24 encoder layers, cast to FP32, and record three sums per (layer,
@@ -42,7 +50,37 @@ For each calibration batch of one language:
    profiler checks that no gradient is left over.
 
 Only the analysed matrices have `requires_grad`. The CNN, the FFNs, the layer norms, the
-biases and the SSL head are frozen. This saves memory and changes no analysed gradient.
+biases, WavLM's relative-position gate and the SSL head are frozen. This saves memory and
+changes no analysed gradient.
+
+### WavLM: fitting the new head first
+
+XLS-R's checkpoint contains its pre-training head (quantizer, `project_q`, `project_hid`).
+`microsoft/wavlm-large` does not: Hugging Face ships the encoder only. WavLM CoPT in this
+pipeline (`pipeline.training.masked_model`) adds a new, randomly initialised linear head,
+`final_proj` (1024 → 500 clusters), and trains it with the encoder. Gradients sent through
+a random head would mostly reflect its random initialisation, not Sinhala or Tamil.
+
+So before profiling, only that head is fitted:
+
+1. **Warm-up batches**, `head_warmup.batches_per_language` per language (32 by default),
+   always from both languages so the head is the same whichever languages are profiled.
+   They come from the same shards with a different data seed, so they are not the
+   calibration batches, though clips can overlap.
+2. The **frozen encoder** runs once over them, masked as during profiling (seeded per
+   batch). Its last hidden state at the masked, labelled frames is cached.
+3. **Every k-th batch is held out** (`val_fraction`, 10%). The head alone is trained on the
+   rest with AdamW (`lr`, minibatches of `minibatch_frames` frames) for up to `max_epochs`.
+   It stops after `patience` epochs without a better held-out loss, and the best held-out
+   state is kept.
+4. The head is then frozen. The encoder's hash is taken when it is loaded, checked after
+   the warm-up, and checked again after profiling.
+
+This is the only optimizer in the stage, and it never sees an encoder parameter.
+`head_warmup.csv` has the per-epoch curve. `profile.json` → `head_warmup` has the held-out
+loss and accuracy before (random head) and after fitting, the majority-class accuracy,
+and the frames used. A warning is printed if the fit never beat the random head or was
+still improving at `max_epochs`.
 
 ### Scores
 
@@ -70,7 +108,7 @@ single language's.
 
 | | range | used for |
 |---|---|---|
-| `layer_index` | 0–23 | code; `<backbone>.encoder.layers[i]`; HF PEFT `layers_to_transform`; module names `wav2vec2.encoder.layers.{i}.attention.q_proj` |
+| `layer_index` | 0–23 | code; `<backbone>.encoder.layers[i]`; HF PEFT `layers_to_transform`; module names `wav2vec2.encoder.layers.{i}.attention.q_proj` (XLS-R) or `backbone.encoder.layers.{i}.attention.q_proj` (WavLM) |
 | `layer_number` | 1–24 | people, plots and papers (`layer_number = layer_index + 1`) |
 
 Every CSV and JSON carries both. The plots' axes use layer numbers.
@@ -92,15 +130,19 @@ Every CSV and JSON carries both. The plots' axes use layer numbers.
 
 ### Checks the profiler makes
 
-- **SSL head.** `from_pretrained` must report no missing or mismatched keys, and the loaded
-  quantizer codebook, `weight_proj`, `project_q`, `project_hid` and `masked_spec_embed` must
-  equal the tensors in the checkpoint file bit for bit. Otherwise the run is refused. A
-  randomly initialised head would still produce gradients, of a meaningless objective.
-  As a second signal, a warning is printed when the mean contrastive loss is near chance,
-  log(1 + negatives) ≈ 4.6.
+- **Pre-trained weights loaded.** `from_pretrained` must report no missing or mismatched
+  keys. Otherwise the run is refused, because those weights would be random.
+  - XLS-R: the loaded quantizer codebook, `weight_proj`, `project_q`, `project_hid` and
+    `masked_spec_embed` must equal the checkpoint file's tensors bit for bit. A randomly
+    initialised head would still produce gradients, of a meaningless objective.
+  - WavLM: every encoder tensor in the file (`masked_spec_embed` and all 24 layers
+    included) must equal the loaded one bit for bit.
+  - As a second signal, a warning is printed when the mean loss is near chance: log(1 +
+    negatives) ≈ 4.6 for XLS-R's contrastive loss, log(500) ≈ 6.2 for WavLM.
 - **Unchanged weights.** A sha256 over every parameter and buffer is taken before and
   after the run, and the two must be equal (`weights_unchanged`, `weights_sha256` in
-  `profile.json`).
+  `profile.json`). For WavLM, the encoder's own hash (`encoder_sha256`) is taken when it
+  is loaded and must still match after the head warm-up and after profiling.
 - **Gradient health**, for each matrix in each batch:
   - *missing* (no gradient) stops the run;
   - *NaN/Inf* excludes the batch, which is recorded in `batches.csv`; if more than
@@ -117,7 +159,8 @@ README asks. A profile needs no `torchrun` and does not touch DagsHub.
 
 ```bash
 source .venv/bin/activate
-make grad-profile                                    # both languages + combined, configs/grad-profile/xlsr.yaml
+make grad-profile                                    # XLS-R: both languages + combined, configs/grad-profile/xlsr.yaml
+make grad-profile MODEL=wavlm                        # WavLM: configs/grad-profile/wavlm.yaml (head warm-up first)
 make grad-profile LANGUAGE=sinhala                   # Sinhala only (or LANGUAGE=tamil)
 make grad-profile GRAD_ARGS="--targets out_proj"     # GC-LoRA's matrix instead of q,v
 make grad-profile GRAD_ARGS="--num-batches 128 --seed 1 --device cuda:0 --precision fp32"
@@ -125,7 +168,7 @@ make grad-select DIR=reports/grad-profile/<name> K=6,10              # new K, no
 make grad-select DIR=reports/grad-profile/<name> METRIC=taylor TARGETS=v_proj
 ```
 
-Without make: `python -m pipeline.gradprofile.profile --config configs/grad-profile/xlsr.yaml
+Without make: `python -m pipeline.gradprofile.profile --config configs/grad-profile/<xlsr|wavlm>.yaml
 [flags]` and `python -m pipeline.gradprofile.select <dir> [flags]`, with `PYTHONPATH=src`
 (make sets it). `--help` lists every flag. Every config key has a flag.
 
@@ -134,14 +177,23 @@ language, about a minute. It writes to the git-ignored `logs/`.
 
 ```bash
 PYTHONPATH=src python -m pipeline.gradprofile.profile --config configs/grad-profile/smoke.yaml
+PYTHONPATH=src python -m pipeline.gradprofile.profile --config configs/grad-profile/wavlm-smoke.yaml
 ```
+
+The WavLM smoke run's head warm-up is far too small to fit the head. It warns that the loss
+is near chance, and its ranking is meaningless; it only checks that everything runs.
+
+**WavLM labels.** Every calibration and warm-up cut needs cluster ids in the labels file
+(`data/labels/wavlm-large-L18-k500-si-ta-200h.jsonl.gz` for data A). The loader stops at
+the first cut without them. The labels file's sha256, and the k-means and shards it was
+made from (its provenance record), are written to `profile.json` → `data.labels`.
 
 **Shards.** By default the calibration data is the params file's `shard.output_dir` (data A,
 `data/shars/si-ta-200h`). Any Lhotse Shar folder whose cuts carry `custom.language` works
 with `--shar-dir`. The dataset's cut hashes, clips and hours by language are recorded in
 `profile.json`, along with its provenance record if it has one.
 
-### Configuration (`configs/grad-profile/xlsr.yaml`)
+### Configuration (`configs/grad-profile/xlsr.yaml`, `wavlm.yaml`)
 
 | key | default | meaning |
 |---|---|---|
@@ -160,6 +212,7 @@ with `--shar-dir`. The dataset's cut hashes, clips and hours by language are rec
 | `device` | `auto` | `auto` (GPU if present), `cuda`, `cuda:N`, `cpu` |
 | `precision` | `pretrain.precision` (bf16) | `bf16`/`fp16` autocast or `fp32`; scores are always computed in FP32 |
 | `deterministic` | true | deterministic GPU kernels |
+| `head_warmup.*` | 32 batches/language, ≤ 30 epochs, lr 1e-3, 10% held out, patience 3 | WavLM's head fit ([above](#wavlm-fitting-the-new-head-first)); ignored by XLS-R |
 | `output_dir`, `name` | `reports/grad-profile/<name>` | name derived, e.g. `xlsr300m-base-qv-si-ta-64x200s-seed0` |
 
 An existing profile is never overwritten without `--force`.
@@ -170,7 +223,8 @@ An existing profile is never overwritten without `--force`.
 
 | file | content |
 |---|---|
-| `profile.json` | metadata: config (resolved), checkpoint, code commit, data identity and size, batches processed / used / skipped per language, audio hours, masked frames, mean losses and codebook perplexity, gradient health, SSL head check, objective settings, weight hash, module names, versions |
+| `profile.json` | metadata: config (resolved), checkpoint, code commit, data identity and size (WavLM: the labels file too), batches processed / used / skipped per language, audio hours, masked frames, mean loss and the objective's statistics (XLS-R: contrastive / diversity loss, codebook perplexity; WavLM: masked accuracy, prediction perplexity), gradient health, pre-trained weight check, WavLM's head warm-up summary, objective settings, weight hashes, module names, versions |
+| `head_warmup.csv` | WavLM only: per epoch, the head's train and held-out loss and accuracy |
 | `layer_scores.csv` | one row per (profile, layer): `rms`, `rms_std`, `rms_normalized`, `taylor`, …, `rank`, `selected_top4/8/12`. The `combined` rows have normalised scores only. |
 | `layer_selection.json` | per profile: the ranking and top-K (zero-based and 1-based) with each selection's share of the total score; for the primary profile, `selection.<K>` with `module_names` and `peft: {target_modules, layers_to_transform}`; Sinhala vs Tamil Spearman; stability summary |
 | `projection_scores.csv` | per (language, layer, projection): the scores of each matrix alone (q vs v) |
@@ -196,6 +250,12 @@ An existing profile is never overwritten without `--force`.
 - **Sinhala vs Tamil.** A high cross-language Spearman means one shared selection
   (`combined`) loses little. A low one argues for language-specific placement or a
   union of the two top-K sets.
+- **WavLM's head.** Read the ranking together with `head_warmup`. The head's held-out
+  accuracy should be far above `val_majority_class_accuracy`, and its loss well below
+  log(500) ≈ 6.2. In a short CPU check (14k warm-up frames) the head reached 15% held-out
+  accuracy against 0.4% for the random head. The ranking also differed from that of a
+  barely fitted head. Before trusting a WavLM selection, rerun with a larger or smaller
+  `head_warmup.batches_per_language` and check the ranking holds.
 - **RMS vs Taylor.** Taylor also weighs the gradient by the weights' size (first-order
   estimate of the loss change from removing a weight). Where the two disagree, the layer's
   weights are unusually large or small, and the ranking should be read with care.
@@ -222,11 +282,18 @@ An existing profile is never overwritten without `--force`.
   gradients). To compare projections, profile all four once and re-select subsets with
   `TARGETS=`.
 
+For WavLM, `module_names` are relative to CoPT's `MaskedPredictionModel`
+(`backbone.encoder.layers.{i}…`). On a bare `WavLMModel` the same modules are
+`encoder.layers.{i}…`. The `layers_to_transform` indices are the same either way.
+
 The scoring, ranking and selection code (`scoring.py`, `analysis.py`, `select.py`,
-`targets.py`) is model-agnostic. WavLM and HuBERT keep their attention projections at the
-same paths, so they need only an objective module with the same interface as
-`contrastive.py` (`model`, `backbone`, `loss(batch)`), registered in
-`profile.make_objective`.
+`targets.py`) is model-agnostic. Each objective lives in its own module:
+`contrastive.py` (XLS-R, wav2vec2) and `masked_prediction.py` (WavLM). Both have the same
+interface: `model`, `backbone`, `loss(batch)`, `prepare(warm-up batches)` (a no-op for
+XLS-R), `loader_kwargs`, `stat_fields`, `sanity_warning`, `data_record`.
+`profile.make_objective` picks one by the model's objective family. HuBERT and mHuBERT-147
+share WavLM's objective, so `masked_prediction.py` loads them too, but they have no profile
+config and have not been tested.
 
 ## Limitations
 
@@ -253,6 +320,12 @@ Gradient magnitude is a proxy for adaptation demand, not a measure of it:
   interactions: two adjacent layers may carry the same signal. Gradient norm also says
   nothing about the gradient's rank structure, which is what a low-rank adapter can
   capture.
+- **WavLM: the head is fitted, not pre-trained.** WavLM's gradients pass through a head
+  fitted on the frozen base encoder, not one trained jointly with it. How well it is
+  fitted changes the ranking. Its targets are k-means clusters of the same model's layer
+  18, so the objective rewards reproducing layer 18's clustering at the output. That can
+  bias which layers look "in demand". Read WavLM and XLS-R rankings as answers to
+  different objectives, not as one scale.
 - **Stochastic.** Masks, negatives and Gumbel noise make the gradient noisy. The batch
   standard deviations and `stability.csv` show how much. Rankings among near-equal layers
   are not meaningful.
