@@ -23,6 +23,29 @@ LANGUAGE_MODES = {"sinhala": ["sinhala"], "tamil": ["tamil"], "both": ["sinhala"
 PROJECTION_TOKENS = {"q_proj": "q", "k_proj": "k", "v_proj": "v", "out_proj": "o"}
 
 
+class HeadWarmupConfig(BaseModel):
+    """Fitting a new prediction head before profiling (masked-prediction models: WavLM).
+
+    WavLM's released checkpoint has no masked-prediction head, and CoPT adds a randomly
+    initialised one (pipeline.training.masked_model). Gradients through a random head would
+    mostly reflect its initialisation, so only the head is fitted first, on the frozen
+    encoder's masked-frame outputs (pipeline.gradprofile.masked_prediction.fit_head). The
+    encoder never changes. Ignored by models whose head is pre-trained (XLS-R).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Warm-up batches per language, drawn with their own seed (not the calibration batches);
+    # both languages always, so the head is the same whichever languages are profiled.
+    batches_per_language: int = Field(default=32, ge=1)
+    batch_seconds: float | None = Field(default=None, gt=0)  # default: the profile's
+    val_fraction: float = Field(default=0.1, gt=0, lt=1)  # held-out batches, for early stop
+    max_epochs: int = Field(default=30, ge=1)
+    patience: int = Field(default=3, ge=1)  # epochs without a better held-out loss
+    lr: float = Field(default=1e-3, gt=0)
+    minibatch_frames: int = Field(default=4096, ge=1)
+
+
 class GradProfileConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -59,6 +82,7 @@ class GradProfileConfig(BaseModel):
     # seed gives bit-identical gradients on the GPU too (the CPU always does). Without it,
     # attention's backward sums in a varying order and scores differ in the ~7th digit.
     deterministic: bool = True
+    head_warmup: HeadWarmupConfig = Field(default_factory=HeadWarmupConfig)
     # Stop if more than this share of a language's batches had non-finite loss/gradients.
     max_skipped_fraction: float = Field(default=0.1, ge=0, le=1)
 

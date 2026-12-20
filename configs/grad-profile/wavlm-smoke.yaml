@@ -1,0 +1,14 @@
+# A minutes-long check of the WavLM profiler end to end on the real checkpoint, on the CPU:
+# a small head warm-up and 2 short batches per language. Not an experiment.
+params: params-wavlm.yaml
+num_batches: 2
+batch_seconds: 20
+num_workers: 1
+head_warmup:
+  batches_per_language: 4
+  max_epochs: 5
+device: cpu
+precision: fp32
+top_k: [2, 4]
+name: wavlm-large-smoke
+output_dir: logs/grad-profile/wavlm-large-smoke   # git-ignored

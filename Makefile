@@ -141,11 +141,12 @@ report:  ## results table of the run vs its frozen baselines -> reports/<run>/re
 # ── Gradient layer selection (analysis only: no training) ──
 # Per-layer gradient sensitivity of the base model's attention projections under its own SSL
 # objective, for choosing where PEFT modules go (docs/gradient-layer-selection.md).
-# PROFILE= the profile config, LANGUAGE=sinhala|tamil|both, GRAD_ARGS= any other flags
+# MODEL=xlsr|wavlm picks configs/grad-profile/<model>.yaml (default xlsr); PROFILE= any other
+# profile config, LANGUAGE=sinhala|tamil|both, GRAD_ARGS= any other flags
 # (e.g. "--num-batches 32 --targets out_proj --device cuda --force").
-PROFILE ?= configs/grad-profile/xlsr.yaml
+PROFILE ?= configs/grad-profile/$(or $(MODEL),xlsr).yaml
 
-grad-profile:  ## gradient sensitivity profile -> reports/grad-profile/<name>/ (PROFILE=, LANGUAGE=, GRAD_ARGS=)
+grad-profile:  ## gradient sensitivity profile -> reports/grad-profile/<name>/ (MODEL=xlsr|wavlm or PROFILE=, LANGUAGE=, GRAD_ARGS=)
 	$(PYTHON) -m pipeline.gradprofile.profile --config $(PROFILE) $(if $(LANGUAGE),--language $(LANGUAGE)) $(GRAD_ARGS)
 
 grad-select:  ## re-rank / re-select layers of a saved profile: DIR=reports/grad-profile/<name> K=4,8,12 [METRIC=] [TARGETS=]

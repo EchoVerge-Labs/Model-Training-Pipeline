@@ -7,11 +7,13 @@ nothing is stepped, clipped or scheduled; the weights are hashed before and afte
 run fails if a single bit changed. Sinhala and Tamil are profiled separately, each from
 language-homogeneous batches of the existing shard loader.
 
-The model-specific part is the objective; today that is wav2vec 2.0's contrastive loss
-(XLS-R 300M, wav2vec2 Large: pipeline.gradprofile.contrastive). See
-docs/gradient-layer-selection.md for the method, the files and how to read them.
+The model-specific part is the objective: wav2vec 2.0's contrastive loss for XLS-R 300M and
+wav2vec2 Large (pipeline.gradprofile.contrastive), masked prediction of k-means ids for WavLM
+Large (pipeline.gradprofile.masked_prediction, whose new head is fitted first -- the only
+optimizer, and it never touches the encoder). See docs/gradient-layer-selection.md.
 
     python -m pipeline.gradprofile.profile --config configs/grad-profile/xlsr.yaml
+    python -m pipeline.gradprofile.profile --config configs/grad-profile/wavlm.yaml
     python -m pipeline.gradprofile.profile --config configs/grad-profile/xlsr.yaml \\
         --language sinhala --num-batches 32 --targets q_proj,v_proj --device cuda
 """
@@ -22,7 +24,6 @@ import csv
 import hashlib
 import json
 import os
-import random
 import shutil
 import time
 from pathlib import Path
@@ -35,7 +36,14 @@ import torch
 from pipeline.common.provenance import code_version, read_provenance, sha256_file, utc_now
 from pipeline.common.schema import load_params
 from pipeline.gradprofile import analysis, scoring
-from pipeline.gradprofile.config import LANGUAGE_MODES, GradProfileConfig, derive_name, load_config
+from pipeline.gradprofile.config import (
+    LANGUAGE_MODES,
+    LANGUAGES,
+    GradProfileConfig,
+    derive_name,
+    load_config,
+)
+from pipeline.gradprofile.seeding import batch_seed, seed_everything
 from pipeline.gradprofile.targets import (
     attention_projection_targets,
     fingerprint,
@@ -44,6 +52,8 @@ from pipeline.gradprofile.targets import (
 from pipeline.models.registry import get_model_spec
 
 PROFILE_FILE = "profile.json"
+HEAD_WARMUP_FILE = "head_warmup.csv"
+# batches.csv: these, then the objective's own stat_fields, then zero_grads.
 BATCH_FIELDS = [
     "language",
     "batch",
@@ -56,11 +66,11 @@ BATCH_FIELDS = [
     "valid_frames",
     "masked_frames",
     "loss",
-    "contrastive_loss",
-    "diversity_loss",
-    "codebook_perplexity",
-    "zero_grads",
 ]
+
+
+def batch_fields(objective) -> list[str]:
+    return [*BATCH_FIELDS, *objective.stat_fields, "zero_grads"]
 
 
 def resolve_device(name: str) -> torch.device:
@@ -73,19 +83,6 @@ def resolve_device(name: str) -> torch.device:
     from pipeline.common.device import get_device
 
     return get_device(device=name)
-
-
-def batch_seed(seed: int, language: str, index: int) -> int:
-    """The seed of one batch's masks, negatives and Gumbel noise: a function of (seed,
-    language, batch) only, so batch b is the same whether or not other batches ran."""
-    digest = hashlib.sha256(f"{seed}/{language}/{index}".encode()).digest()
-    return int.from_bytes(digest[:4], "little")
-
-
-def seed_everything(seed: int) -> None:
-    random.seed(seed)
-    np.random.seed(seed)  # transformers' _compute_mask_indices / _sample_negative_indices
-    torch.manual_seed(seed)  # Gumbel noise (and dropout, if on); all devices
 
 
 @contextlib.contextmanager
@@ -113,10 +110,13 @@ def make_objective(spec, params, cfg: GradProfileConfig, checkpoint, device, pre
         return ContrastiveObjective(
             params, checkpoint, device, precision, cfg.dropout, cfg.gumbel_temperature
         )
-    raise NotImplementedError(
-        f"gradient profiling has no {spec.family} objective yet ({spec.key}); add one next to "
-        f"pipeline.gradprofile.contrastive with the same interface (model, backbone, loss)"
-    )
+    if spec.family == "masked_prediction":
+        from pipeline.gradprofile.masked_prediction import MaskedPredictionObjective
+
+        return MaskedPredictionObjective(
+            params, checkpoint, device, precision, cfg.dropout, cfg.head_warmup, cfg.seed
+        )
+    raise NotImplementedError(f"gradient profiling has no {spec.family} objective ({spec.key})")
 
 
 def profile_language(objective, targets, batches, language, cfg, out: Path, log=print) -> dict:
@@ -191,11 +191,11 @@ def profile_language(objective, targets, batches, language, cfg, out: Path, log=
             "used": reason is None,
             "skip_reason": reason or "",
             "zero_grads": int((grads.status == scoring.ZERO).sum()) if grads is not None else "",
-            **{k: stats[k] for k in BATCH_FIELDS if k in stats},
+            **{k: stats[k] for k in batch_fields(objective) if k in stats},
         }
         new = not batches_csv.exists()
         with open(batches_csv, "a", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=BATCH_FIELDS)
+            w = csv.DictWriter(f, fieldnames=batch_fields(objective))
             if new:
                 w.writeheader()
             w.writerow(row)
@@ -214,9 +214,11 @@ def profile_language(objective, targets, batches, language, cfg, out: Path, log=
             f"({skipped}); above max_skipped_fraction {cfg.max_skipped_fraction} -- try "
             f"precision fp32"
         )
-    mean = lambda key: (
-        float(np.mean([s[key] for s in losses if s[key] is not None])) if losses else None
-    )
+
+    def mean(key):
+        values = [s[key] for s in losses if s.get(key) is not None]
+        return float(np.mean(values)) if values else None
+
     summary.update(
         skipped=skipped,
         zero_gradients=zero_grads,
@@ -224,18 +226,13 @@ def profile_language(objective, targets, batches, language, cfg, out: Path, log=
         audio_hours=round(totals["audio_seconds"] / 3600, 4),
         valid_frames=totals["valid_frames"],
         masked_frames=totals["masked_frames"],
-        mean_loss_per_masked_frame=mean("loss"),
-        mean_contrastive_loss_per_masked_frame=mean("contrastive_loss"),
-        mean_diversity_loss_per_masked_frame=mean("diversity_loss"),
-        mean_codebook_perplexity=mean("codebook_perplexity"),
+        # losses are per masked frame; the other stats are per-batch means
+        mean_loss=mean("loss"),
+        **{f"mean_{key}": mean(key) for key in objective.stat_fields},
     )
-    chance = getattr(objective, "chance_loss", None)
-    c = summary["mean_contrastive_loss_per_masked_frame"]
-    if chance is not None and c is not None and c > 0.9 * chance:
-        log(
-            f"WARNING: {language}: contrastive loss {c:.3f}/frame is near chance "
-            f"(log(1+negatives) = {chance:.3f}); is this a pre-trained model?"
-        )
+    warning = objective.sanity_warning(summary)
+    if warning:
+        log(f"WARNING: {language}: {warning}")
     return summary
 
 
@@ -273,17 +270,38 @@ def dataset_record(shar_dir: str) -> dict:
     }
 
 
-def run(cfg: GradProfileConfig, loaders=None, force: bool = False, log=print) -> Path:
+def run(
+    cfg: GradProfileConfig, loaders=None, force: bool = False, log=print, warmup_loaders=None
+) -> Path:
     """Profile, write every output, return the output folder.
 
-    loaders: {language: iterable of batches}, a seam for tests; by default one
-    language-homogeneous shard loader per language (pipeline.common.datamodule).
+    loaders / warmup_loaders: {language: iterable of batches}, seams for tests; by default one
+    language-homogeneous shard loader per language (pipeline.common.datamodule), the head
+    warm-up's (masked-prediction models only) with its own seed.
     """
     with deterministic_kernels(cfg.deterministic):
-        return _run(cfg, loaders, force, log)
+        return _run(cfg, loaders, force, log, warmup_loaders)
 
 
-def _run(cfg: GradProfileConfig, loaders, force: bool, log) -> Path:
+def _loader(shar_dir, seconds, cfg, objective, language, seed):
+    from pipeline.common.datamodule import create_dataloader
+
+    return create_dataloader(
+        shar_dir,
+        seconds,
+        cfg.num_workers,
+        seed=seed,
+        normalize=objective.normalize,
+        language=language,
+        **objective.loader_kwargs,
+    )
+
+
+# The head warm-up's data order is seeded apart from the calibration batches'.
+WARMUP_SEED_OFFSET = 1_000_003
+
+
+def _run(cfg: GradProfileConfig, loaders, force: bool, log, warmup_loaders) -> Path:
     started = time.perf_counter()
     raw_params, params = load_params(cfg.params, cfg.variants, cfg.tag)
     spec = get_model_spec(params.model_key)
@@ -317,7 +335,31 @@ def _run(cfg: GradProfileConfig, loaders, force: bool, log) -> Path:
     data = dataset_record(shar_dir) if loaders is None else {"shar_dir": None, "injected": True}
     seed_everything(cfg.seed)
     objective = make_objective(spec, params, cfg, checkpoint, device, precision)
+    if loaders is None:  # injected batches (tests) carry their own labels
+        data.update(objective.data_record())
     model = objective.model
+    encoder_before = fingerprint(objective.backbone)  # as loaded from the checkpoint
+
+    head_fit = None
+    if objective.warmup_needed:
+        hw = cfg.head_warmup
+        log(
+            f"Fitting the new prediction head on the frozen encoder ({hw.batches_per_language} "
+            f"warm-up batches per language) ..."
+        )
+        if warmup_loaders is None:
+            seconds = hw.batch_seconds or cfg.batch_seconds
+            warmup_loaders = {
+                lang: _loader(
+                    shar_dir, seconds, cfg, objective, lang, cfg.seed + WARMUP_SEED_OFFSET
+                )
+                for lang in LANGUAGES
+            }
+        head_fit = objective.prepare(warmup_loaders, log)
+        del warmup_loaders
+        if fingerprint(objective.backbone) != encoder_before:
+            raise RuntimeError("the encoder changed during the head warm-up")
+        _write_curve(out / HEAD_WARMUP_FILE, head_fit["curve"])
     num_layers = len(objective.backbone.encoder.layers)
     if num_layers != model.config.num_hidden_layers:
         raise RuntimeError(
@@ -325,10 +367,10 @@ def _run(cfg: GradProfileConfig, loaders, force: bool, log) -> Path:
         )
     targets = attention_projection_targets(model, objective.backbone, cfg.targets)
     only_targets_require_grad(model, targets)
+    log(objective.describe_head())
     log(
-        f"SSL head loaded from the checkpoint (file match: "
-        f"{objective.head_check['head_matches_checkpoint_file']}); {num_layers} layers, "
-        f"{len(targets)} matrices, {sum(t.param.numel() for t in targets) / 1e6:.1f}M weights"
+        f"{num_layers} layers, {len(targets)} matrices, "
+        f"{sum(t.param.numel() for t in targets) / 1e6:.1f}M weights analysed"
     )
     before = fingerprint(model)
 
@@ -338,21 +380,12 @@ def _run(cfg: GradProfileConfig, loaders, force: bool, log) -> Path:
         if loaders is not None:
             batches = loaders[language]
         else:
-            from pipeline.common.datamodule import create_dataloader
-
-            batches = create_dataloader(
-                shar_dir,
-                cfg.batch_seconds,
-                cfg.num_workers,
-                seed=cfg.seed,
-                normalize=objective.normalize,
-                language=language,
-            )
+            batches = _loader(shar_dir, cfg.batch_seconds, cfg, objective, language, cfg.seed)
         processed[language] = profile_language(objective, targets, batches, language, cfg, out, log)
         del batches
 
     after = fingerprint(model)
-    if after != before:
+    if after != before or fingerprint(objective.backbone) != encoder_before:
         raise RuntimeError("the model's weights changed during profiling (fingerprints differ)")
 
     raw = analysis.load_raw(out)
@@ -383,10 +416,12 @@ def _run(cfg: GradProfileConfig, loaders, force: bool, log) -> Path:
         },
         "objective": objective.settings,
         "ssl_head_check": objective.head_check,
+        "head_warmup": {k: v for k, v in head_fit.items() if k != "curve"} if head_fit else None,
         "data": data,
         "processed": processed,
         "weights_unchanged": True,
-        "weights_sha256": before,
+        "weights_sha256": before,  # the whole model as profiled (a fitted head included)
+        "encoder_sha256": encoder_before,  # the encoder as loaded = as after the run
         "module_names": module_names,
         "versions": {"torch": torch.__version__, "transformers": _version("transformers")},
     }
@@ -395,6 +430,13 @@ def _run(cfg: GradProfileConfig, loaders, force: bool, log) -> Path:
     log_summary(result, log)
     log(f"Wrote {out}/: {PROFILE_FILE}, {', '.join(p.name for p in written)}")
     return out
+
+
+def _write_curve(path: Path, curve: list[dict]) -> None:
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(curve[0]) if curve else ["epoch"])
+        w.writeheader()
+        w.writerows(curve)
 
 
 def _version(package: str) -> str | None:

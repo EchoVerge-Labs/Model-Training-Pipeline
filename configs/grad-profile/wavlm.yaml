@@ -1,0 +1,38 @@
+# Gradient sensitivity profiling of WavLM Large before any PEFT module is inserted
+# (pipeline.gradprofile.profile; docs/gradient-layer-selection.md). Same keys as xlsr.yaml;
+# omitted keys take the defaults in src/pipeline/gradprofile/config.py.
+
+# The model and its masked-prediction objective: masking, utterance mixing, the k-means
+# labels file (pretrain.labels_path, from the cluster section), base checkpoint and shards.
+params: params-wavlm.yaml
+variants: []
+checkpoint: null          # null = pretrain.base_model (microsoft/wavlm-large)
+
+shar_dir: null            # null = data A; every cut needs a label in the labels file
+languages: [sinhala, tamil]
+num_batches: 64           # per language
+batch_seconds: 200
+num_workers: 2
+seed: 0
+
+targets: null             # null = pretrain.pecopt.lora_target_modules (q_proj, v_proj)
+metrics: [rms, taylor]
+top_k: [4, 8, 12]
+
+# WavLM has no released masked-prediction head; CoPT's is new and random. Only that head is
+# fitted first, on the frozen encoder's masked-frame outputs of separate warm-up batches
+# (both languages), with early stopping on held-out batches. The encoder never changes.
+head_warmup:
+  batches_per_language: 32
+  batch_seconds: null     # null = batch_seconds
+  val_fraction: 0.1
+  max_epochs: 30
+  patience: 3
+  lr: 1.0e-3
+  minibatch_frames: 4096
+
+dropout: "off"            # off: every dropout 0; params: the params file's (LayerDrop is always 0)
+device: auto
+precision: null           # null = pretrain.precision (bf16)
+deterministic: true
+output_dir: null          # null = reports/grad-profile/<derived name>

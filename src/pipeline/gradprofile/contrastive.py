@@ -21,57 +21,18 @@ missing keys, and those tensors equal the ones in the checkpoint file bit for bi
 randomly initialised head would still give gradients -- of a meaningless objective.
 """
 
-import json
 import math
 import warnings
-from pathlib import Path
 
 import torch
 
 from pipeline.common.schema import Params
+from pipeline.gradprofile.checkpoint_files import checkpoint_tensors
 from pipeline.training.contrastive import compute_mask_and_negatives
 from pipeline.training.regularization import check_loaded, regularization
 
 # The parts of Wav2Vec2ForPreTraining the SSL objective needs beyond the encoder itself.
 HEAD_PREFIXES = ("quantizer.", "project_q.", "project_hid.", "wav2vec2.masked_spec_embed")
-_WEIGHT_FILES = ("model.safetensors", "model.safetensors.index.json", "pytorch_model.bin")
-
-
-def _checkpoint_tensors(checkpoint: str, keys: list[str]) -> dict[str, torch.Tensor] | None:
-    """The tensors `keys` as stored in the checkpoint's weight file(s); None if no weight
-    file can be found (then only from_pretrained's loading report is checked)."""
-    from transformers.utils import cached_file
-
-    path = None
-    for name in _WEIGHT_FILES:
-        local = Path(checkpoint) / name
-        if local.is_file():
-            path = str(local)
-        else:
-            path = cached_file(checkpoint, name, _raise_exceptions_for_missing_entries=False)
-        if path:
-            break
-    if not path:
-        return None
-    if path.endswith(".index.json"):
-        index = json.loads(Path(path).read_text())["weight_map"]
-        files = {index[k] for k in keys if k in index}
-        out = {}
-        for f in files:
-            out.update(_read_weights(str(Path(path).parent / f), keys))
-        return out
-    return _read_weights(path, keys)
-
-
-def _read_weights(path: str, keys: list[str]) -> dict[str, torch.Tensor]:
-    if path.endswith(".safetensors"):
-        from safetensors import safe_open
-
-        with safe_open(path, framework="pt") as f:
-            stored = set(f.keys())
-            return {k: f.get_tensor(k) for k in keys if k in stored}
-    state = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
-    return {k: state[k] for k in keys if k in state}
 
 
 def verify_ssl_head(model, checkpoint: str, loading_info: dict) -> dict:
@@ -90,7 +51,7 @@ def verify_ssl_head(model, checkpoint: str, loading_info: dict) -> dict:
     head_keys = [k for k in state if k.startswith(HEAD_PREFIXES)]
     if not any(k.startswith("quantizer.") for k in head_keys):
         raise RuntimeError(f"{checkpoint}: the model has no quantizer weights")
-    stored = _checkpoint_tensors(checkpoint, head_keys)
+    stored = checkpoint_tensors(checkpoint, head_keys)
     record = {
         "missing_keys": missing,
         "unexpected_keys": sorted(loading_info.get("unexpected_keys") or []),
@@ -168,6 +129,38 @@ class ContrastiveObjective:
         self.amp_dtype = torch.bfloat16 if precision == "bf16" else torch.float16
         # The loss a random head / untrained encoder gives: log(1 + negatives) per frame.
         self.chance_loss = math.log(1 + model.config.num_negatives)
+
+    # Per-batch statistics beyond the shared ones (batches.csv columns, profile.json means).
+    stat_fields = ("contrastive_loss", "diversity_loss", "codebook_perplexity")
+
+    @property
+    def loader_kwargs(self) -> dict:
+        return {}  # nothing beyond audio: no labels, no utterance mixing
+
+    warmup_needed = False  # the head is the checkpoint's own
+
+    def prepare(self, warmup_batches, log=print) -> None:
+        """Nothing to prepare: the SSL head was loaded and verified."""
+        return
+
+    def data_record(self) -> dict:
+        return {}
+
+    def describe_head(self) -> str:
+        return (
+            "SSL head (quantizer, project_q, project_hid) loaded from the checkpoint, file "
+            f"match: {self.head_check['head_matches_checkpoint_file']}"
+        )
+
+    def sanity_warning(self, summary: dict) -> str | None:
+        """A pre-trained head and encoder are far below chance, log(1 + negatives)."""
+        c = summary.get("mean_contrastive_loss")
+        if c is not None and c > 0.9 * self.chance_loss:
+            return (
+                f"contrastive loss {c:.3f}/frame is near chance (log(1+negatives) = "
+                f"{self.chance_loss:.3f}); is this a pre-trained model?"
+            )
+        return None
 
     @property
     def settings(self) -> dict:
