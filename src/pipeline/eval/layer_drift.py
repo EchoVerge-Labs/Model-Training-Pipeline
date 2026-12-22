@@ -62,7 +62,7 @@ def load_encoder(path: str, device):
             gc_lora_stem=record.get("stem", False),
         )
     encoder = AutoModel.from_pretrained(path)
-    apply_pecopt(encoder, config)
+    apply_pecopt(encoder, config)  # the module for WavLM or XLS-R is picked by encoder class
     load_encoder_state(encoder, path)
     return encoder.to(device).eval().requires_grad_(False)
 

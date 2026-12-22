@@ -1,7 +1,7 @@
 """PE-CoPT (parameter-efficient continued pre-training): config and methods.
 
 `full_copt` (the default) adds nothing. `gc_lora` and `residual_adapter` freeze the encoder
-and train adapters inside it (WavLM only so far). `lora` is still a template: its module says
+and train adapters inside it (WavLM, XLS-R / wav2vec2). `lora` is still a template: its module says
 what it will do and raises NotImplementedError.
 """
 
@@ -14,13 +14,28 @@ _METHOD_MODULES = {
     "lora": "pipeline.pecopt.lora",
     "gc_lora": "pipeline.pecopt.gc_lora",
 }
+# GC-LoRA attaches to a wav2vec 2.0 encoder (XLS-R, wav2vec2) with forward hooks instead of
+# WavLM's attention patch, in its own module; every other encoder goes to _METHOD_MODULES.
+_WAV2VEC2_MODULES = {"gc_lora": "pipeline.pecopt.gc_lora_wav2vec2"}
+
+
+def method_module(method: str, model):
+    """The module implementing `method` for the encoder in `model`."""
+    if method in _WAV2VEC2_MODULES:
+        from transformers.models.wav2vec2.modeling_wav2vec2 import Wav2Vec2Model
+
+        from pipeline.pecopt.gc_lora import find_encoder
+
+        if isinstance(find_encoder(model), Wav2Vec2Model):
+            return importlib.import_module(_WAV2VEC2_MODULES[method])
+    return importlib.import_module(_METHOD_MODULES[method])
 
 
 def apply_pecopt(model, config: PECoPTConfig) -> int:
     """Adds the configured PE-CoPT modules to `model` in place; full_copt adds nothing."""
     if not config.is_parameter_efficient:
         return 0
-    return importlib.import_module(_METHOD_MODULES[config.method]).inject_into_model(model, config)
+    return method_module(config.method, model).inject_into_model(model, config)
 
 
 def is_adapter_key(config: PECoPTConfig, key: str) -> bool:
@@ -35,7 +50,7 @@ def save_encoder(encoder, save_dir) -> dict | None:
     if config is None:
         encoder.save_pretrained(save_dir)
         return None
-    module = importlib.import_module(_METHOD_MODULES[config.method])
+    module = method_module(config.method, encoder)
     return module.save_pretrained(encoder, save_dir)
 
 
@@ -59,7 +74,7 @@ def load_encoder_state(encoder, ckpt_dir) -> dict | None:
     if config is None:
         encoder.load_state_dict(loaded)
         return None
-    module = importlib.import_module(_METHOD_MODULES[config.method])
+    module = method_module(config.method, encoder)
     missing, unexpected = encoder.load_state_dict(loaded, strict=False)
     if unexpected or not all(module.is_adapter_key(k) for k in missing):
         raise RuntimeError(
@@ -75,7 +90,7 @@ def adapter_health(encoder, per_layer: bool = False) -> dict[str, float]:
     config = getattr(encoder, "pecopt_config", None)
     if config is None:
         return {}
-    module = importlib.import_module(_METHOD_MODULES[config.method])
+    module = method_module(config.method, encoder)
     return module.adapter_health(encoder, per_layer=per_layer)
 
 

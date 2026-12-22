@@ -29,6 +29,13 @@ The adapter runs inside the module's own forward, not in a forward hook: transfo
 output_hidden_states with hooks on the layer modules, and SLSB probes those states, so they
 must include the adapter whatever order the hooks were registered in. Padded frames need no
 special handling: the adapter works on each frame alone.
+
+wav2vec 2.0 / XLS-R (Wav2Vec2Model, alone or inside Wav2Vec2ForPreTraining) takes the same
+adapter, after_layer and without a CNN adapter only. XLS-R uses the stable-layer-norm layer:
+its output h is the residual stream after the feed-forward skip connection, which the next
+layer (or, after the last one, the encoder's final LayerNorm) normalizes. The layer returns a
+tensor, not WavLM's tuple. transformers records Wav2Vec2Model's last hidden state before the
+final LayerNorm, so all 24 recorded layer states include their adapter.
 """
 
 import json
@@ -46,7 +53,10 @@ from pipeline.pecopt.gc_lora import _major_minor, file_sha256, find_encoder
 FORMAT_VERSION = 1
 # Names the forward overrides below; recorded in pecopt.json so a loader can refuse others.
 WAVLM_PATCH_ID = "wavlm-residual-adapter-forward-v1"
-# The transformers release whose WavLM layer outputs the overrides assume. Under another one
+WAV2VEC2_PATCH_ID = "wav2vec2-residual-adapter-forward-v1"
+# encoder class -> the patch recorded in pecopt.json
+PATCH_IDS = {"WavLMModel": WAVLM_PATCH_ID, "Wav2Vec2Model": WAV2VEC2_PATCH_ID}
+# The transformers release whose layer outputs the overrides assume. Under another one
 # a module could return something else, or not be called at all.
 PATCHED_TRANSFORMERS = "5.17"
 # Where the adapter sits in its module (state_dict: ...residual_adapter.*).
@@ -66,8 +76,10 @@ class ResidualAdapter(nn.Module):
         self.up = nn.Linear(bottleneck_dim, hidden_size)
         nn.init.zeros_(self.up.weight)
         nn.init.zeros_(self.up.bias)
+        self.calls = 0  # forwards so far (see hook_calls)
 
     def forward(self, h: torch.Tensor) -> torch.Tensor:
+        self.calls += 1
         delta = self.up(F.gelu(self.down(self.norm(h))))
         with torch.no_grad():  # health metric: how much the adapter adds next to h
             self.last_delta_ratio = delta.float().norm() / h.float().norm().clamp_min(1e-12)
@@ -78,6 +90,10 @@ class ResidualAdapter(nn.Module):
 def _layer_forward(self, *args, **kwargs):
     hidden_states, position_bias = type(self).forward(self, *args, **kwargs)
     return getattr(self, ADAPTER_ATTR)(hidden_states), position_bias
+
+
+def _wav2vec2_layer_forward(self, *args, **kwargs):
+    return getattr(self, ADAPTER_ATTR)(type(self).forward(self, *args, **kwargs))
 
 
 def _attention_forward(self, *args, **kwargs):
@@ -113,6 +129,12 @@ def layer_adapters(model) -> list[ResidualAdapter]:
     return [m for n, m in adapter_modules(model).items() if "feature_extractor" not in n]
 
 
+def hook_calls(encoder) -> list[int]:
+    """How many times each layer's adapter has run, in layer order (the trainer's tripwire:
+    a forward in eval mode, without LayerDrop, must raise every count by one)."""
+    return [a.calls for a in layer_adapters(encoder)]
+
+
 def cnn_adapter(model) -> ResidualAdapter | None:
     return next((m for n, m in adapter_modules(model).items() if "feature_extractor" in n), None)
 
@@ -125,24 +147,34 @@ def inject_into_model(model, config) -> int:
     Call it after from_pretrained (so HF's weight init never touches the zero up-projection)
     and before the optimizer is built and any checkpoint's adapter weights are loaded."""
     import transformers
+    from transformers.models.wav2vec2.modeling_wav2vec2 import Wav2Vec2Model
     from transformers.models.wavlm.modeling_wavlm import WavLMModel
 
     if _major_minor(transformers.__version__) != PATCHED_TRANSFORMERS:
         raise RuntimeError(
-            f"the residual adapters assume transformers {PATCHED_TRANSFORMERS}.x's WavLM "
+            f"the residual adapters assume transformers {PATCHED_TRANSFORMERS}.x's encoder "
             f"layers, but {transformers.__version__} is installed: reinstall the pinned "
             f"requirements (pip install -e .)"
         )
     encoder = find_encoder(model)
-    if not isinstance(encoder, WavLMModel):
+    if not isinstance(encoder, (WavLMModel, Wav2Vec2Model)):
         raise NotImplementedError(
-            f"residual adapters are implemented for WavLM only so far, not {type(encoder).__name__}"
+            f"residual adapters are implemented for WavLM and wav2vec 2.0 / XLS-R, not "
+            f"{type(encoder).__name__}"
+        )
+    wav2vec2 = isinstance(encoder, Wav2Vec2Model)
+    if wav2vec2 and (config.adapter_placement != "after_layer" or config.adapter_cnn):
+        raise NotImplementedError(
+            "wav2vec 2.0 / XLS-R residual adapters support adapter_placement after_layer and "
+            "adapter_cnn false only"
         )
     if adapter_modules(encoder):
         raise RuntimeError("residual adapters are already injected into this model")
     encoder.requires_grad_(False)
     encoder.pecopt_config = config  # what save_pretrained records in pecopt.json
     child, override = PLACEMENTS[config.adapter_placement]
+    if wav2vec2:
+        override = _wav2vec2_layer_forward
     for layer in encoder.encoder.layers:
         module = layer if child is None else getattr(layer, child)
         weight = layer.attention.q_proj.weight
@@ -180,7 +212,7 @@ def _settings(encoder, config) -> dict:
         "format_version": FORMAT_VERSION,
         "method": "residual_adapter",
         "encoder_class": type(encoder).__name__,
-        "patch": WAVLM_PATCH_ID,
+        "patch": PATCH_IDS[type(encoder).__name__],
         "placement": config.adapter_placement,
         "bottleneck_dim": config.adapter_bottleneck_dim,
         "activation": ACTIVATION,
@@ -201,23 +233,30 @@ def adapter_record(encoder, config) -> dict:
         # The key the pipeline's never-trained check reads for every method: here the largest
         # weight of the zero-initialised up-projections. 0.0: head warm-up only.
         "lora_b_abs_max": _up_abs_max(adapters),
-        "base_model": getattr(encoder.config, "_name_or_path", None),
+        "base_model": getattr(encoder, "pecopt_base_model", None)
+        or getattr(encoder.config, "_name_or_path", None),
         "transformers": transformers.__version__,
         "torch": torch.__version__,
     }
 
 
-def save_pretrained(encoder, save_dir) -> dict:
-    """encoder.save_pretrained without the adapters (the backbone file is then exactly the
+def save_pretrained(model, save_dir) -> dict:
+    """model.save_pretrained without the adapters (the backbone file is then exactly the
     base's weights and loads with plain from_pretrained), plus ADAPTER_FILE and pecopt.json.
-    Returns the record."""
+
+    `model` is the encoder, or the Wav2Vec2ForPreTraining around it (then the quantizer,
+    project_q and project_hid are saved too, so a resumed run has its whole pre-training
+    model). Either way the adapter keys in ADAPTER_FILE are relative to the encoder
+    (encoder.layers.N.residual_adapter.*). Returns the record."""
     from safetensors.torch import save_file
 
     from pipeline.common.checkpoints import PECOPT_FILE
 
     save_dir = Path(save_dir)
-    backbone, adapters = split_state_dict(encoder)
-    encoder.save_pretrained(save_dir, state_dict=backbone)
+    encoder = find_encoder(model)
+    backbone = {k: v for k, v in model.state_dict().items() if not is_adapter_key(k)}
+    _, adapters = split_state_dict(encoder)
+    model.save_pretrained(save_dir, state_dict=backbone)
     save_file(
         {k: v.detach().contiguous().cpu() for k, v in adapters.items()}, save_dir / ADAPTER_FILE
     )
@@ -237,6 +276,7 @@ def load_adapters(encoder, ckpt_dir) -> dict:
 
     from pipeline.common.checkpoints import PECOPT_FILE
 
+    encoder = find_encoder(encoder)
     ckpt_dir = Path(ckpt_dir)
     record = json.loads((ckpt_dir / PECOPT_FILE).read_text())
     expected = _settings(encoder, encoder.pecopt_config)
