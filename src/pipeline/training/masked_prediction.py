@@ -59,6 +59,7 @@ from pipeline.common.checkpoints import (
     checkpoint_step,
     is_complete_checkpoint,
     latest_checkpoint,
+    load_training_state,
     prepare_curves,
     prune_checkpoints,
     save_checkpoint,
@@ -82,7 +83,8 @@ from pipeline.models.registry import (
     feature_encoder_status,
     get_model_spec,
 )
-from pipeline.pecopt import apply_pecopt
+from pipeline.pecopt import adapter_health, apply_pecopt
+from pipeline.pecopt.gc_lora import is_adapter_key
 from pipeline.training.language_batching import (
     LanguageBatchSource,
     LanguageSchedule,
@@ -198,22 +200,205 @@ def prediction_perplexity(prob_sum: torch.Tensor, n_frames: int) -> float:
 
 
 def resume_point(
-    resume_from: str | Path | None, output_dir: Path, auto_resume: bool
+    resume_from: str | Path | None,
+    output_dir: Path,
+    auto_resume: bool,
+    parameter_efficient: bool = False,
 ) -> tuple[int, Path] | None:
     """(step, checkpoint dir) to resume from, or None to start fresh. An explicit
     --resume-from must be a complete checkpoint; otherwise the newest complete one in
-    output_dir is used (--no-resume disables that). Mirrors the contrastive trainer."""
+    output_dir is used (--no-resume disables that). A PE-CoPT run's checkpoint is only
+    complete with its pecopt.json and adapter file. Mirrors the contrastive trainer."""
     if resume_from is not None:
         path = Path(resume_from)
-        if not is_complete_checkpoint(path):
+        if not is_complete_checkpoint(path, parameter_efficient=parameter_efficient):
             raise FileNotFoundError(
-                f"--resume-from {path}: not a complete checkpoint "
-                f"(needs config.json, model weights, {HEAD_FILE} and {STATE_FILE})"
+                f"--resume-from {path}: not a complete checkpoint (needs config.json, model "
+                f"weights, {HEAD_FILE} and {STATE_FILE}, and for PE-CoPT pecopt.json and "
+                f"its adapter file)"
             )
         return checkpoint_step(path), path
     if not auto_resume:
         return None
-    return latest_checkpoint(output_dir)
+    return latest_checkpoint(output_dir, parameter_efficient=parameter_efficient)
+
+
+def build_masked_model(spec, cfg, num_clusters: int, resume_dir: Path | None = None):
+    """The model a run trains: base encoder + new head, then the CNN switch, then the
+    PE-CoPT method (if any), then a resumed checkpoint's weights (if any). The CNN is frozen
+    before PE-CoPT injects anything, so freezing it cannot freeze a stem adapter inside it.
+    Returns (model, the regularisation it really has, number of layers PE-CoPT injected into).
+
+    The PE-CoPT modules are injected before the checkpoint is loaded, so a resumed run
+    restores its trained adapters instead of training fresh ones under a restored optimizer.
+    """
+    model = MaskedPredictionModel(
+        spec.hf_model_type,
+        cfg.base_model,
+        num_clusters=num_clusters,
+        regularization=regularization(cfg, "masked_prediction"),
+    )
+    # What the model really has, checked against the params file; logged by the caller.
+    loaded_regularization = check_loaded(model.config, regularization(cfg, "masked_prediction"))
+
+    # Full CoPT trains the CNN feature encoder too; pretrain.freeze_feature_encoder: true
+    # freezes it (transformer-only). Same switch for every model.
+    if cfg.freeze_feature_encoder:
+        model.freeze_feature_encoder()
+
+    # Training method: full_copt (the default) changes nothing.
+    injected = apply_pecopt(model, cfg.pecopt)
+    if cfg.pecopt.is_parameter_efficient and injected != model.config.num_hidden_layers:
+        raise RuntimeError(
+            f"{cfg.pecopt.method} was injected into {injected} layers, but the encoder has "
+            f"{model.config.num_hidden_layers}"
+        )
+    if cfg.pecopt.is_parameter_efficient:
+        frozen = [
+            n
+            for n, p in model.backbone.named_parameters()
+            if is_adapter_key(n) and not p.requires_grad
+        ]
+        if frozen:
+            raise RuntimeError(f"PE-CoPT adapters are frozen and would never train: {frozen[:3]}")
+    if resume_dir is not None:
+        model.load_checkpoint(resume_dir)
+    return model, loaded_regularization, injected
+
+
+def build_optimizer(raw_model, cfg) -> torch.optim.Optimizer:
+    """AdamW over exactly the trainable parameters, in two groups: the encoder (or, in a
+    PE-CoPT run, its injected adapters) and the masked-prediction head.
+
+    Full CoPT: the head starts random while the encoder is pretrained, so the head gets
+    pretrain.peak_lr x head_lr_mult (lr_mult), both on the tri-stage schedule.
+    PE-CoPT: each group has its own peak LR (pecopt.adapter_lr / pecopt.head_lr); the
+    adapters' schedule starts after pecopt.head_warmup_updates (start) and they get
+    pecopt.adapter_weight_decay. A head warm-up as long as the run trains the head alone:
+    the head-only reference (the adapters keep B = 0).
+    """
+    encoder = [p for p in raw_model.backbone.parameters() if p.requires_grad]
+    head = list(raw_model.final_proj.parameters())
+    pe = cfg.pecopt
+    if pe.is_parameter_efficient:
+        head_only = pe.head_warmup_updates >= cfg.max_updates
+        if not head_only and pe.head_warmup_updates + cfg.warmup_updates >= cfg.max_updates:
+            raise ValueError(
+                f"pecopt.head_warmup_updates ({pe.head_warmup_updates}) + warmup_updates "
+                f"({cfg.warmup_updates}) leave the adapters no update past their warmup in "
+                f"max_updates={cfg.max_updates}"
+            )
+        groups = [
+            {
+                "params": encoder,
+                "lr_mult": 1.0,
+                "peak_lr": pe.adapter_lr,
+                "start": pe.head_warmup_updates,
+                "weight_decay": pe.adapter_weight_decay,
+            },
+            {"params": head, "lr_mult": 1.0, "peak_lr": pe.head_lr, "start": 0},
+        ]
+    else:
+        groups = [
+            {"params": encoder, "lr_mult": 1.0},
+            {"params": head, "lr_mult": cfg.head_lr_mult},
+        ]
+    optimizer = torch.optim.AdamW(
+        groups,
+        lr=cfg.peak_lr,
+        betas=tuple(cfg.adam_betas),
+        eps=cfg.adam_eps,
+        weight_decay=cfg.weight_decay,
+    )
+    in_optimizer = {id(p) for g in optimizer.param_groups for p in g["params"]}
+    trainable = {id(p) for p in raw_model.parameters() if p.requires_grad}
+    if in_optimizer != trainable:
+        raise RuntimeError(
+            f"the optimizer holds {len(in_optimizer)} tensors but {len(trainable)} are trainable"
+        )
+    return optimizer
+
+
+def group_lr(group: dict, step: int, cfg) -> float:
+    """A parameter group's LR at `step`: the run's tri-stage schedule x lr_mult, or for a
+    group with its own peak_lr, that schedule shifted to begin at the group's start."""
+    if "peak_lr" not in group:
+        lr = get_tri_stage_lr(
+            step, cfg.peak_lr, cfg.warmup_updates, cfg.hold_ratio, cfg.max_updates
+        )
+        return lr * group["lr_mult"]
+    start = group["start"]
+    if step < start:
+        return 0.0
+    return get_tri_stage_lr(
+        step - start, group["peak_lr"], cfg.warmup_updates, cfg.hold_ratio, cfg.max_updates - start
+    )
+
+
+def group_grad_norm(group: dict) -> float:
+    """L2 norm of a parameter group's gradients (parameters without one count as zero)."""
+    grads = [p.grad.detach().float().norm() for p in group["params"] if p.grad is not None]
+    return torch.stack(grads).norm().item() if grads else 0.0
+
+
+def pe_size_params(raw_model, cfg, injected: int) -> dict:
+    """MLflow params of a PE-CoPT run: where it injected and how much it trains."""
+    if not cfg.pecopt.is_parameter_efficient:
+        return {}
+    import transformers
+
+    total = sum(p.numel() for p in raw_model.parameters())
+    trainable = sum(p.numel() for p in raw_model.parameters() if p.requires_grad)
+    adapters = sum(p.numel() for p in raw_model.backbone.parameters() if p.requires_grad)
+    return {
+        "pecopt_injected_layers": injected,
+        "pecopt_adapter_params": adapters,
+        "trainable_params": trainable,
+        "total_params": total,
+        "trainable_fraction": round(trainable / total, 6),
+        "transformers_version": transformers.__version__,
+    }
+
+
+def pe_health_metrics(
+    raw_model, input_values, attention_mask, adapter_gn, head_gn, amp_dtype, use_amp
+) -> dict:
+    """Adapter health at a log step: mean gradient norms over the window, the branch/W_o
+    output ratio and conv spread of the latest (masked) training forward, and the conv
+    spread of the same micro-batch without SSL masking -- what the adapters see downstream
+    (a large gap means utterance-level GroupNorm statistics differ between the two) -- and,
+    from that unmasked eval forward (every layer runs), each layer's delta ratio."""
+    metrics = {
+        "train/adapter_grad_norm": round(adapter_gn, 6),
+        "train/head_grad_norm": round(head_gn, 6),
+    }
+    metrics.update(
+        {f"train/{k}": round(v, 6) for k, v in adapter_health(raw_model.backbone).items()}
+    )
+    was_training = raw_model.training
+    raw_model.eval()  # no dropout or LayerDrop, so every layer reports
+    with torch.no_grad(), torch.autocast(device_type="cuda", dtype=amp_dtype, enabled=use_amp):
+        raw_model(input_values, attention_mask=attention_mask)
+    raw_model.train(was_training)
+    unmasked = adapter_health(raw_model.backbone, per_layer=True)
+    if "gc_lora_conv_std" in unmasked:  # not in the LoRA-Output control
+        metrics["train/gc_lora_conv_std_unmasked"] = round(unmasked["gc_lora_conv_std"], 6)
+    for key, value in unmasked.items():
+        if key.startswith("adapter_delta_ratio/layer_"):
+            metrics[f"train/{key.replace('adapter_delta_ratio', 'delta_ratio_unmasked')}"] = round(
+                value, 6
+            )
+    return metrics
+
+
+def pe_layers_header(layers: int) -> str:
+    return "step," + ",".join(f"layer_{i:02d}" for i in range(layers))
+
+
+def pe_layers_row(step: int, metrics: dict, layers: int) -> str:
+    """One row of pretrain_pe_layers.csv: each layer's unmasked delta ratio at `step`."""
+    values = [metrics.get(f"train/delta_ratio_unmasked/layer_{i:02d}") for i in range(layers)]
+    return f"{step}," + ",".join("" if v is None else f"{v:.6f}" for v in values)
 
 
 def train(
@@ -274,7 +459,7 @@ def train(
     if is_main:
         for stale in output_dir.glob("checkpoint-*.tmp"):  # a save that never finished
             shutil.rmtree(stale, ignore_errors=True)
-    resume = resume_point(resume_from, output_dir, auto_resume)
+    resume = resume_point(resume_from, output_dir, auto_resume, cfg.pecopt.is_parameter_efficient)
     resume_step = resume[0] if resume else 0
     if world_size > 1:
         # Every rank reads its own output_dir; ranks on different nodes must
@@ -290,29 +475,15 @@ def train(
             )
 
     # ── Load model ──
-    model = MaskedPredictionModel(
-        spec.hf_model_type,
-        cfg.base_model,
-        num_clusters=num_clusters,
-        regularization=regularization(cfg, "masked_prediction"),
+    model, loaded_regularization, injected = build_masked_model(
+        spec, cfg, num_clusters, resume[1] if resume else None
     )
-    # What the model really has, checked against the params file; logged below.
-    loaded_regularization = check_loaded(model.config, regularization(cfg, "masked_prediction"))
     if is_main:
         print(f"Regularisation: {loaded_regularization}")
-    if resume:
-        model.load_checkpoint(resume[1])
-        if is_main:
+        if resume:
             print(f"Resuming from {resume[1]} (step {resume_step})")
-
-    # Training method: full_copt (the default) changes nothing; the PE-CoPT methods are
-    # templates and stop here with NotImplementedError until they are implemented.
-    apply_pecopt(model, cfg.pecopt)
-
-    # Full CoPT trains the CNN feature encoder too; pretrain.freeze_feature_encoder: true
-    # freezes it (transformer-only). Same switch for every model.
-    if cfg.freeze_feature_encoder:
-        model.freeze_feature_encoder()
+        if cfg.pecopt.is_parameter_efficient:
+            print(f"PE-CoPT: {cfg.pecopt.method} injected into {injected} layers")
 
     if is_main:
         trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
@@ -339,25 +510,17 @@ def train(
         print(f"Waveform normalisation (do_normalize): {normalize}")
 
     # ── Optimizer ──
-    # The head starts random (the checkpoint has none) while the encoder is
-    # already pretrained, so the head gets a larger LR (lr_mult).
-    optimizer = torch.optim.AdamW(
-        [
-            {
-                "params": [p for p in raw_model.backbone.parameters() if p.requires_grad],
-                "lr_mult": 1.0,
-            },
-            {"params": list(raw_model.final_proj.parameters()), "lr_mult": cfg.head_lr_mult},
-        ],
-        lr=cfg.peak_lr,
-        betas=tuple(cfg.adam_betas),
-        eps=cfg.adam_eps,
-        weight_decay=cfg.weight_decay,
-    )
+    optimizer = build_optimizer(raw_model, cfg)
     state = None
     if resume:
-        state = torch.load(resume[1] / STATE_FILE, map_location="cpu")
-        optimizer.load_state_dict(state["optimizer"])
+        state = load_training_state(resume[1], "cpu")
+        try:
+            optimizer.load_state_dict(state["optimizer"])
+        except ValueError as e:
+            raise RuntimeError(
+                f"cannot restore the optimizer from {resume[1]}: {e} -- do "
+                f"freeze_feature_encoder, pecopt or the model differ from when it was saved?"
+            ) from e
 
     # ── Data ──
     # Seed with the resume step so a resumed run doesn't replay the exact shard order
@@ -427,6 +590,7 @@ def train(
                 "normalize": normalize,
                 **nondefault_method_params(cfg),
                 **language_batching_params(lb),
+                **pe_size_params(raw_model, cfg, injected),
             }
             mlflow_logger = start_training_run(params, config_path, resume_step, run_params)
             if mlflow_logger is not None:
@@ -458,14 +622,19 @@ def train(
     accum_grad_norm = 0.0
     accum_num_losses = 0
     accum_audio_seconds = 0.0
+    accum_adapter_grad_norm = accum_head_grad_norm = 0.0  # PE-CoPT only
     last_logged_loss = None  # the accumulators reset at every log step, so keep the last value
     log_start_time = time.perf_counter()
 
     # CSV for loss curves (and per-language curves for a homogeneous run)
     curves_path = reports_dir / "pretrain_curves.csv"
     lang_curves_path = reports_dir / "pretrain_language_curves.csv"
+    # PE-CoPT: each layer's adapter delta ratio, for plots without DagsHub
+    pe_layers_path = reports_dir / "pretrain_pe_layers.csv"
     if is_main:
         prepare_curves(curves_path, resume_step, CURVES_HEADER)
+        if cfg.pecopt.is_parameter_efficient:
+            prepare_curves(pe_layers_path, resume_step, pe_layers_header(injected))
         if homogeneous:
             prepare_curves(lang_curves_path, resume_step, language_curves_header(lb.languages))
 
@@ -571,6 +740,17 @@ def train(
         if homogeneous:
             tracker.end_update(update_language)
 
+        # PE-CoPT head warm-up: only the head steps, the adapters keep their init (and their
+        # AdamW state stays empty). After DDP's all-reduce, so every rank drops the same grads.
+        if global_step < cfg.pecopt.head_warmup_updates and cfg.pecopt.is_parameter_efficient:
+            for p in optimizer.param_groups[0]["params"]:
+                p.grad = None
+
+        if cfg.pecopt.is_parameter_efficient and is_main:
+            adapter_gn, head_gn = (group_grad_norm(g) for g in optimizer.param_groups)
+            accum_adapter_grad_norm += adapter_gn
+            accum_head_grad_norm += head_gn
+
         # Gradient clipping
         if cfg.max_grad_norm > 0:
             grad_norm = torch.nn.utils.clip_grad_norm_(
@@ -581,16 +761,10 @@ def train(
         else:
             accum_grad_norm += 0.0
 
-        # LR schedule
-        lr = get_tri_stage_lr(
-            global_step,
-            cfg.peak_lr,
-            cfg.warmup_updates,
-            cfg.hold_ratio,
-            cfg.max_updates,
-        )
+        # LR schedule (logged: the first group's, the encoder's or the adapters')
         for param_group in optimizer.param_groups:
-            param_group["lr"] = lr * param_group["lr_mult"]
+            param_group["lr"] = group_lr(param_group, global_step, cfg)
+        lr = optimizer.param_groups[0]["lr"]
 
         # Optimizer step
         optimizer.step()
@@ -639,6 +813,21 @@ def train(
                 metrics.update(
                     log_languages(tracker, update_language, global_step, lang_curves_path)
                 )
+            if cfg.pecopt.is_parameter_efficient:
+                metrics.update(
+                    pe_health_metrics(
+                        raw_model,
+                        input_values,
+                        attention_mask,
+                        accum_adapter_grad_norm / cfg.eval_every_updates,
+                        accum_head_grad_norm / cfg.eval_every_updates,
+                        amp_dtype,
+                        use_amp,
+                    )
+                )
+                accum_adapter_grad_norm = accum_head_grad_norm = 0.0
+                with open(pe_layers_path, "a") as f:
+                    f.write(pe_layers_row(global_step, metrics, injected) + "\n")
 
             if mlflow_logger:
                 mlflow_logger.log_metrics(metrics, step=global_step)

@@ -80,6 +80,86 @@ def require_version(expected: str, command: list[str] | None = None) -> str:
     return have
 
 
+# The first slsb whose upstream loader re-attaches PE-CoPT adapters (pecopt.json). An older one
+# loads a PE checkpoint with plain from_pretrained -- the frozen base model -- and would score
+# that under the PE run's name.
+PE_CAPABLE_SLSB = "0.5.1"
+# The first slsb that also rebuilds a GC-LoRA checkpoint's CNN stem LoRA ("stem": true); 0.5.1
+# refuses such a checkpoint (unexpected tensors).
+STEM_CAPABLE_SLSB = "0.5.2"
+# The first slsb that attaches GC-LoRA to a wav2vec 2.0 encoder (XLS-R, wav2vec2: patch
+# "wav2vec2-out-proj-forward-hook-v1"); older ones know WavLM's patch only and refuse it.
+WAV2VEC2_CAPABLE_SLSB = "0.5.3"
+
+
+def _version_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", version)[:3])
+
+
+def require_pe_capable(upstream, version: str) -> None:
+    """Refuse to evaluate a PE-CoPT checkpoint (a directory holding pecopt.json) with an slsb
+    that cannot load its adapters, or one whose adapters never trained (a head-only warm-up:
+    its encoder is exactly the frozen base, so its scores would be the base model's)."""
+    import json
+
+    from pipeline.common.checkpoints import PECOPT_FILE
+
+    record_path = Path(upstream) / PECOPT_FILE
+    if not record_path.is_file():
+        return
+    if _version_tuple(version) < _version_tuple(PE_CAPABLE_SLSB):
+        raise SlsbNotFound(
+            f"{upstream} is a PE-CoPT checkpoint, and slsb {version} cannot load its adapters "
+            f"(it would score the frozen base model). It needs slsb >= {PE_CAPABLE_SLSB}."
+        )
+    record = json.loads(record_path.read_text())
+    if record.get("stem") and _version_tuple(version) < _version_tuple(STEM_CAPABLE_SLSB):
+        raise SlsbNotFound(
+            f"{upstream} has a CNN stem LoRA, which slsb {version} cannot load. It needs slsb "
+            f">= {STEM_CAPABLE_SLSB}."
+        )
+    if record.get("encoder_class") == "Wav2Vec2Model" and _version_tuple(version) < _version_tuple(
+        WAV2VEC2_CAPABLE_SLSB
+    ):
+        raise SlsbNotFound(
+            f"{upstream} has GC-LoRA adapters on a wav2vec 2.0 encoder, which slsb {version} "
+            f"cannot load. It needs slsb >= {WAV2VEC2_CAPABLE_SLSB}."
+        )
+    if not record.get("lora_b_abs_max"):
+        raise SlsbNotFound(
+            f"{upstream}: its adapters never trained (B is still zero: a head-only warm-up), so "
+            f"its encoder is the frozen base model -- benchmark that with FROZEN=1 instead."
+        )
+
+
+def require_adapters_loaded(upstream, summary: dict) -> None:
+    """For a PE-CoPT checkpoint, slsb's results must say it loaded these adapters: the loader
+    it records (upstream_loader) and the adapter file's sha256. Anything else means the scores
+    may be the frozen base model's, or another checkpoint's."""
+    import json
+
+    from pipeline.common.checkpoints import PECOPT_FILE
+
+    record_path = Path(upstream) / PECOPT_FILE
+    if not record_path.is_file():
+        return
+    record = json.loads(record_path.read_text())
+    expected = (f"pecopt:{record['method']}:v{record['format_version']}", record["sha256"])
+    found = (summary.get("upstream_loader"), summary.get("adapter_sha256"))
+    if found != expected:
+        raise SlsbNotFound(
+            f"slsb's results for {upstream} do not show its adapters were loaded: they record "
+            f"upstream_loader={found[0]!r}, adapter_sha256={found[1]!r}; expected {expected}."
+        )
+
+
+def loader_warnings(stderr: str) -> list[str]:
+    """Lines where transformers says it ignored or freshly initialised weights while loading
+    an upstream: on a checkpoint that should load exactly, a sign the scores are not its own."""
+    flags = ("were not used", "newly initialized", "were not initialized")
+    return [line for line in stderr.splitlines() if any(f in line for f in flags)]
+
+
 if __name__ == "__main__":  # make check-slsb
     import sys
 

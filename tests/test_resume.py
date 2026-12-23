@@ -402,16 +402,6 @@ def test_a_masked_prediction_model_key_is_rejected(tmp_path):
         _run(params, tmp_path)
 
 
-def test_a_pe_copt_method_stops_at_the_template_until_it_is_implemented(tmp_path):
-    from pipeline.pecopt import PECoPTConfig
-
-    base = _make_base(tmp_path)
-    params = _params(tmp_path, base)
-    params.pretrain.pecopt = PECoPTConfig(method="gc_lora")
-    with pytest.raises(NotImplementedError, match="template only"):
-        _run(params, tmp_path)
-
-
 def test_final_loss_is_the_last_logged_contrastive_loss_not_null(tmp_path):
     """The accumulators are reset at every log step, so the end-of-run average was always
     empty and final_loss came out null."""

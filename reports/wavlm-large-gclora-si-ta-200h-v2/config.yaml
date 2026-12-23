@@ -1,0 +1,92 @@
+model_key: wavlm
+cluster:
+  layer: 18
+  num_clusters: 500
+  seed: 1337
+  sample_hours: 40.0
+  max_frames: 2000000
+pretrain:
+  base_model: microsoft/wavlm-large
+  precision: bf16
+  freeze_feature_encoder: true
+  layerdrop: 0.1
+  hidden_dropout: 0.1
+  attention_dropout: 0.1
+  activation_dropout: 0.0
+  feat_proj_dropout: 0.1
+  max_updates: 13500
+  warmup_updates: 1000
+  peak_lr: 5.0e-05
+  lr_schedule: tri_stage
+  hold_ratio: 0.4
+  optimizer: adamw
+  adam_betas:
+  - 0.9
+  - 0.98
+  adam_eps: 1.0e-06
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  head_lr_mult: 1.0
+  target_batch_seconds: 1600
+  per_device_max_seconds: 200
+  num_workers: 4
+  max_gpu_memory_fraction: 0.8
+  mask_time_prob: 0.65
+  mask_time_length: 10
+  utterance_mix_prob: 0.2
+  save_every_updates: 1500
+  eval_every_updates: 500
+  keep_last_n_checkpoints: 5
+  milestone_checkpoints:
+  - 4500
+  - 9000
+  - 13500
+  pecopt:
+    method: gc_lora
+    gc_lora_rank: 8
+    gc_lora_alpha: 128.0
+    gc_lora_kernel_size: 31
+    gc_lora_dropout: 0.1
+    gc_lora_norm: masked_gn
+    gc_lora_stem: false
+checkpoint_selection:
+  proxy_task: asr
+  proxy_data_dir: ../SLSB-benchmark/data
+  proxy_seed: 0
+benchmark:
+  tasks: asr,sid,er,sd,asv,ic
+  seeds: 0,1,2
+  slsb_data_dir: ../SLSB-benchmark/data
+  slsb_version: 0.5.2
+  baselines:
+  - wavlm
+  - xlsr
+  - mhubert147
+mlflow:
+  tracking_uri: https://dagshub.com/EchoVerge-LABS/Model-Training-Pipeline.mlflow
+  experiment_name: ssl-pretraining
+  leaderboard_uri: https://dagshub.com/EchoVerge-LABS/SLSB-benchmark.mlflow
+select:
+  seed: 1337
+  target_hours: 200.0
+  language_mix:
+    sinhala: 0.5
+    tamil: 0.5
+  min_segment_seconds: 3.0
+  max_segment_seconds: 900
+  max_hours_per_channel: 12.0
+  holdout_hours: 2.0
+  catalog_path: data/catalog/catalog_latest.csv
+  exclude_channels_file: data/catalog/eval_contamination_blocklist.txt
+  drive_root: ~/google-drive/Pre Processed Data
+  drive_index_path: data/catalog/drive_index.tsv
+shard:
+  format: flac
+  shard_size: 1000
+  min_cut_seconds: 5.0
+  target_cut_seconds: 15.0
+  max_cut_seconds: 30.0
+tag: null
+data_tag: null
+run: wavlm-large-gclora-si-ta-200h-v2
+data_id: si-ta-200h

@@ -1,0 +1,12 @@
+{
+  "proxy_task": "asr",
+  "proxy_seed": 0,
+  "ranked_on": "dev_cer",
+  "best_checkpoint": "checkpoint-750",
+  "best_score": 0.2234674226453394,
+  "all_scores": {
+    "checkpoint-750": 0.2234674226453394,
+    "checkpoint-1000": 0.2287937671675786,
+    "checkpoint-1500": 0.22547313708240813
+  }
+}
