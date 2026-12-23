@@ -1,0 +1,325 @@
+{
+  "name": "wavlm-large-base-qkvo-si-ta-64x200s-seed0",
+  "created": "2026-12-23T07:08:05Z",
+  "elapsed_seconds": 668.6,
+  "code": {
+    "commit": "593c36b9e681289eb69d47263d80420c170c2edb",
+    "dirty": false,
+    "changed": []
+  },
+  "config": {
+    "params": "params-wavlm.yaml",
+    "variants": [],
+    "tag": null,
+    "checkpoint": null,
+    "shar_dir": "data/shars_xlsr",
+    "languages": [
+      "sinhala",
+      "tamil"
+    ],
+    "num_batches": 64,
+    "batch_seconds": 200.0,
+    "num_workers": 2,
+    "seed": 0,
+    "targets": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "out_proj"
+    ],
+    "metrics": [
+      "rms",
+      "taylor"
+    ],
+    "top_k": [
+      4,
+      8,
+      12
+    ],
+    "dropout": "off",
+    "gumbel_temperature": null,
+    "device": "cuda",
+    "precision": null,
+    "deterministic": true,
+    "head_warmup": {
+      "batches_per_language": 32,
+      "batch_seconds": null,
+      "val_fraction": 0.1,
+      "max_epochs": 30,
+      "patience": 3,
+      "lr": 0.001,
+      "minibatch_frames": 4096
+    },
+    "max_skipped_fraction": 0.1,
+    "name": null,
+    "output_dir": null,
+    "mode": "both"
+  },
+  "resolved": {
+    "checkpoint": "microsoft/wavlm-large",
+    "base_model": "microsoft/wavlm-large",
+    "shar_dir": "data/shars_xlsr",
+    "precision": "bf16",
+    "device": "cuda:0",
+    "run_config": "wavlm-large-copt-si-ta-200h-v2"
+  },
+  "model": {
+    "key": "wavlm",
+    "family": "masked_prediction",
+    "num_layers": 24,
+    "hidden_size": 1024,
+    "analysed_weights_per_layer": 4194304
+  },
+  "objective": {
+    "family": "masked_prediction",
+    "mask_time_prob": 0.65,
+    "mask_time_length": 10,
+    "num_clusters": 500,
+    "utterance_mix_prob": 0.2,
+    "labels_path": "data/labels/wavlm-large-L18-k500-si-ta-200h.jsonl.gz",
+    "regularization": {
+      "layerdrop": 0.0,
+      "hidden_dropout": 0.0,
+      "attention_dropout": 0.0,
+      "activation_dropout": 0.0,
+      "feat_proj_dropout": 0.0
+    },
+    "normalize_waveform": true,
+    "autocast": "bfloat16",
+    "head_warmup": {
+      "batches_per_language": 32,
+      "batch_seconds": null,
+      "val_fraction": 0.1,
+      "max_epochs": 30,
+      "patience": 3,
+      "lr": 0.001,
+      "minibatch_frames": 4096
+    }
+  },
+  "ssl_head_check": {
+    "head": "new (CoPT's final_proj), fitted before profiling",
+    "missing_keys": [],
+    "unexpected_keys": [],
+    "encoder_tensors_compared": 486,
+    "encoder_matches_checkpoint_file": true
+  },
+  "head_warmup": {
+    "warmup_batches": 64,
+    "train_frames": 255220,
+    "val_frames": 27330,
+    "epochs_run": 20,
+    "best_epoch": 17,
+    "stopped_early": true,
+    "initial_val_loss": 6.2222809184046834,
+    "initial_val_accuracy": 0.0016831320892791803,
+    "val_loss": 3.8171335800288144,
+    "val_accuracy": 0.18671789242590558,
+    "val_majority_class_accuracy": 0.006952067325283571,
+    "chance_loss": 6.214608098422191,
+    "seconds": 119.9
+  },
+  "data": {
+    "shar_dir": "data/shars_xlsr",
+    "shards": 37,
+    "cuts_sha256": "304715a60d1a19977c0de269ebe2503b4fc5753ab5a0c9b763ab80b92235ee6f",
+    "clips_by_language": {
+      "tamil": 17598,
+      "sinhala": 18884
+    },
+    "hours_by_language": {
+      "tamil": 98.912,
+      "sinhala": 94.352
+    },
+    "provenance": null,
+    "labels": {
+      "path": "data/labels/wavlm-large-L18-k500-si-ta-200h.jsonl.gz",
+      "sha256": "b71a82e543d54591b49c36b1c2cf0847ef2ce6889a0082a8879bcbce7c9d1468",
+      "kmeans": "models/kmeans/wavlm-large-L18-k500-si-ta-200h.joblib",
+      "kmeans_sha256": "a8ac956f66795337775af7380910347f9edb802f11ba1ca016423656b986fdeb",
+      "labelled_shards_cuts_sha256": "5948c50a0a1c5aef140954efd37b4ba31dc0e241331c9f2383ff8d77114b8f05"
+    }
+  },
+  "processed": {
+    "sinhala": {
+      "batches_requested": 64,
+      "batches_processed": 64,
+      "batches_used": 64,
+      "skipped": {},
+      "zero_gradients": 0,
+      "utterances": 619,
+      "audio_hours": 3.2023,
+      "valid_frames": 576073,
+      "masked_frames": 281663,
+      "mean_loss": 3.8574201986193657,
+      "mean_accuracy": 0.18361766636371613,
+      "mean_prediction_perplexity": 423.4421467781067
+    },
+    "tamil": {
+      "batches_requested": 64,
+      "batches_processed": 64,
+      "batches_used": 64,
+      "skipped": {},
+      "zero_gradients": 0,
+      "utterances": 563,
+      "audio_hours": 3.2239,
+      "valid_frames": 579968,
+      "masked_frames": 283474,
+      "mean_loss": 3.8503877073526382,
+      "mean_accuracy": 0.1842541783116758,
+      "mean_prediction_perplexity": 419.83971405029297
+    }
+  },
+  "weights_unchanged": true,
+  "weights_sha256": "8a3e39b3c382bff473373ae9deed6b7a8a015bf2266a22d12d7b200385172993",
+  "encoder_sha256": "8c68de51dabb46429dd92d3131c257d44dd2d52daa8814244dec0e614fc1da49",
+  "module_names": {
+    "0": {
+      "q_proj": "backbone.encoder.layers.0.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.0.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.0.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.0.attention.out_proj"
+    },
+    "1": {
+      "q_proj": "backbone.encoder.layers.1.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.1.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.1.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.1.attention.out_proj"
+    },
+    "2": {
+      "q_proj": "backbone.encoder.layers.2.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.2.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.2.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.2.attention.out_proj"
+    },
+    "3": {
+      "q_proj": "backbone.encoder.layers.3.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.3.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.3.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.3.attention.out_proj"
+    },
+    "4": {
+      "q_proj": "backbone.encoder.layers.4.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.4.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.4.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.4.attention.out_proj"
+    },
+    "5": {
+      "q_proj": "backbone.encoder.layers.5.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.5.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.5.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.5.attention.out_proj"
+    },
+    "6": {
+      "q_proj": "backbone.encoder.layers.6.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.6.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.6.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.6.attention.out_proj"
+    },
+    "7": {
+      "q_proj": "backbone.encoder.layers.7.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.7.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.7.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.7.attention.out_proj"
+    },
+    "8": {
+      "q_proj": "backbone.encoder.layers.8.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.8.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.8.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.8.attention.out_proj"
+    },
+    "9": {
+      "q_proj": "backbone.encoder.layers.9.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.9.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.9.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.9.attention.out_proj"
+    },
+    "10": {
+      "q_proj": "backbone.encoder.layers.10.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.10.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.10.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.10.attention.out_proj"
+    },
+    "11": {
+      "q_proj": "backbone.encoder.layers.11.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.11.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.11.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.11.attention.out_proj"
+    },
+    "12": {
+      "q_proj": "backbone.encoder.layers.12.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.12.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.12.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.12.attention.out_proj"
+    },
+    "13": {
+      "q_proj": "backbone.encoder.layers.13.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.13.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.13.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.13.attention.out_proj"
+    },
+    "14": {
+      "q_proj": "backbone.encoder.layers.14.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.14.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.14.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.14.attention.out_proj"
+    },
+    "15": {
+      "q_proj": "backbone.encoder.layers.15.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.15.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.15.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.15.attention.out_proj"
+    },
+    "16": {
+      "q_proj": "backbone.encoder.layers.16.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.16.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.16.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.16.attention.out_proj"
+    },
+    "17": {
+      "q_proj": "backbone.encoder.layers.17.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.17.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.17.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.17.attention.out_proj"
+    },
+    "18": {
+      "q_proj": "backbone.encoder.layers.18.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.18.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.18.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.18.attention.out_proj"
+    },
+    "19": {
+      "q_proj": "backbone.encoder.layers.19.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.19.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.19.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.19.attention.out_proj"
+    },
+    "20": {
+      "q_proj": "backbone.encoder.layers.20.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.20.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.20.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.20.attention.out_proj"
+    },
+    "21": {
+      "q_proj": "backbone.encoder.layers.21.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.21.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.21.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.21.attention.out_proj"
+    },
+    "22": {
+      "q_proj": "backbone.encoder.layers.22.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.22.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.22.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.22.attention.out_proj"
+    },
+    "23": {
+      "q_proj": "backbone.encoder.layers.23.attention.q_proj",
+      "k_proj": "backbone.encoder.layers.23.attention.k_proj",
+      "v_proj": "backbone.encoder.layers.23.attention.v_proj",
+      "out_proj": "backbone.encoder.layers.23.attention.out_proj"
+    }
+  },
+  "versions": {
+    "torch": "2.14.0+cu130",
+    "transformers": "5.17.0"
+  }
+}
