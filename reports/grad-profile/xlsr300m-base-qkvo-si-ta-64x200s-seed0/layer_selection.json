@@ -1,0 +1,712 @@
+{
+  "index_convention": "layer_index is zero-based (0..L-1): the index into <backbone>.encoder.layers, and what HF PEFT's LoraConfig(layers_to_transform=...) expects. layer_number = layer_index + 1 (1..L) is for people and papers.",
+  "num_layers": 24,
+  "targets": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "out_proj"
+  ],
+  "metric": "rms",
+  "primary_profile": "combined",
+  "selection": {
+    "4": {
+      "layer_index": [
+        3,
+        6,
+        7,
+        20
+      ],
+      "layer_number": [
+        4,
+        7,
+        8,
+        21
+      ],
+      "module_names": [
+        "wav2vec2.encoder.layers.3.attention.q_proj",
+        "wav2vec2.encoder.layers.3.attention.k_proj",
+        "wav2vec2.encoder.layers.3.attention.v_proj",
+        "wav2vec2.encoder.layers.3.attention.out_proj",
+        "wav2vec2.encoder.layers.6.attention.q_proj",
+        "wav2vec2.encoder.layers.6.attention.k_proj",
+        "wav2vec2.encoder.layers.6.attention.v_proj",
+        "wav2vec2.encoder.layers.6.attention.out_proj",
+        "wav2vec2.encoder.layers.7.attention.q_proj",
+        "wav2vec2.encoder.layers.7.attention.k_proj",
+        "wav2vec2.encoder.layers.7.attention.v_proj",
+        "wav2vec2.encoder.layers.7.attention.out_proj",
+        "wav2vec2.encoder.layers.20.attention.q_proj",
+        "wav2vec2.encoder.layers.20.attention.k_proj",
+        "wav2vec2.encoder.layers.20.attention.v_proj",
+        "wav2vec2.encoder.layers.20.attention.out_proj"
+      ],
+      "peft": {
+        "target_modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "out_proj"
+        ],
+        "layers_to_transform": [
+          3,
+          6,
+          7,
+          20
+        ]
+      }
+    },
+    "8": {
+      "layer_index": [
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        11,
+        20
+      ],
+      "layer_number": [
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        12,
+        21
+      ],
+      "module_names": [
+        "wav2vec2.encoder.layers.2.attention.q_proj",
+        "wav2vec2.encoder.layers.2.attention.k_proj",
+        "wav2vec2.encoder.layers.2.attention.v_proj",
+        "wav2vec2.encoder.layers.2.attention.out_proj",
+        "wav2vec2.encoder.layers.3.attention.q_proj",
+        "wav2vec2.encoder.layers.3.attention.k_proj",
+        "wav2vec2.encoder.layers.3.attention.v_proj",
+        "wav2vec2.encoder.layers.3.attention.out_proj",
+        "wav2vec2.encoder.layers.4.attention.q_proj",
+        "wav2vec2.encoder.layers.4.attention.k_proj",
+        "wav2vec2.encoder.layers.4.attention.v_proj",
+        "wav2vec2.encoder.layers.4.attention.out_proj",
+        "wav2vec2.encoder.layers.6.attention.q_proj",
+        "wav2vec2.encoder.layers.6.attention.k_proj",
+        "wav2vec2.encoder.layers.6.attention.v_proj",
+        "wav2vec2.encoder.layers.6.attention.out_proj",
+        "wav2vec2.encoder.layers.7.attention.q_proj",
+        "wav2vec2.encoder.layers.7.attention.k_proj",
+        "wav2vec2.encoder.layers.7.attention.v_proj",
+        "wav2vec2.encoder.layers.7.attention.out_proj",
+        "wav2vec2.encoder.layers.8.attention.q_proj",
+        "wav2vec2.encoder.layers.8.attention.k_proj",
+        "wav2vec2.encoder.layers.8.attention.v_proj",
+        "wav2vec2.encoder.layers.8.attention.out_proj",
+        "wav2vec2.encoder.layers.11.attention.q_proj",
+        "wav2vec2.encoder.layers.11.attention.k_proj",
+        "wav2vec2.encoder.layers.11.attention.v_proj",
+        "wav2vec2.encoder.layers.11.attention.out_proj",
+        "wav2vec2.encoder.layers.20.attention.q_proj",
+        "wav2vec2.encoder.layers.20.attention.k_proj",
+        "wav2vec2.encoder.layers.20.attention.v_proj",
+        "wav2vec2.encoder.layers.20.attention.out_proj"
+      ],
+      "peft": {
+        "target_modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "out_proj"
+        ],
+        "layers_to_transform": [
+          2,
+          3,
+          4,
+          6,
+          7,
+          8,
+          11,
+          20
+        ]
+      }
+    },
+    "12": {
+      "layer_index": [
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13,
+        15,
+        20
+      ],
+      "layer_number": [
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        11,
+        12,
+        13,
+        14,
+        16,
+        21
+      ],
+      "module_names": [
+        "wav2vec2.encoder.layers.2.attention.q_proj",
+        "wav2vec2.encoder.layers.2.attention.k_proj",
+        "wav2vec2.encoder.layers.2.attention.v_proj",
+        "wav2vec2.encoder.layers.2.attention.out_proj",
+        "wav2vec2.encoder.layers.3.attention.q_proj",
+        "wav2vec2.encoder.layers.3.attention.k_proj",
+        "wav2vec2.encoder.layers.3.attention.v_proj",
+        "wav2vec2.encoder.layers.3.attention.out_proj",
+        "wav2vec2.encoder.layers.4.attention.q_proj",
+        "wav2vec2.encoder.layers.4.attention.k_proj",
+        "wav2vec2.encoder.layers.4.attention.v_proj",
+        "wav2vec2.encoder.layers.4.attention.out_proj",
+        "wav2vec2.encoder.layers.6.attention.q_proj",
+        "wav2vec2.encoder.layers.6.attention.k_proj",
+        "wav2vec2.encoder.layers.6.attention.v_proj",
+        "wav2vec2.encoder.layers.6.attention.out_proj",
+        "wav2vec2.encoder.layers.7.attention.q_proj",
+        "wav2vec2.encoder.layers.7.attention.k_proj",
+        "wav2vec2.encoder.layers.7.attention.v_proj",
+        "wav2vec2.encoder.layers.7.attention.out_proj",
+        "wav2vec2.encoder.layers.8.attention.q_proj",
+        "wav2vec2.encoder.layers.8.attention.k_proj",
+        "wav2vec2.encoder.layers.8.attention.v_proj",
+        "wav2vec2.encoder.layers.8.attention.out_proj",
+        "wav2vec2.encoder.layers.10.attention.q_proj",
+        "wav2vec2.encoder.layers.10.attention.k_proj",
+        "wav2vec2.encoder.layers.10.attention.v_proj",
+        "wav2vec2.encoder.layers.10.attention.out_proj",
+        "wav2vec2.encoder.layers.11.attention.q_proj",
+        "wav2vec2.encoder.layers.11.attention.k_proj",
+        "wav2vec2.encoder.layers.11.attention.v_proj",
+        "wav2vec2.encoder.layers.11.attention.out_proj",
+        "wav2vec2.encoder.layers.12.attention.q_proj",
+        "wav2vec2.encoder.layers.12.attention.k_proj",
+        "wav2vec2.encoder.layers.12.attention.v_proj",
+        "wav2vec2.encoder.layers.12.attention.out_proj",
+        "wav2vec2.encoder.layers.13.attention.q_proj",
+        "wav2vec2.encoder.layers.13.attention.k_proj",
+        "wav2vec2.encoder.layers.13.attention.v_proj",
+        "wav2vec2.encoder.layers.13.attention.out_proj",
+        "wav2vec2.encoder.layers.15.attention.q_proj",
+        "wav2vec2.encoder.layers.15.attention.k_proj",
+        "wav2vec2.encoder.layers.15.attention.v_proj",
+        "wav2vec2.encoder.layers.15.attention.out_proj",
+        "wav2vec2.encoder.layers.20.attention.q_proj",
+        "wav2vec2.encoder.layers.20.attention.k_proj",
+        "wav2vec2.encoder.layers.20.attention.v_proj",
+        "wav2vec2.encoder.layers.20.attention.out_proj"
+      ],
+      "peft": {
+        "target_modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "out_proj"
+        ],
+        "layers_to_transform": [
+          2,
+          3,
+          4,
+          6,
+          7,
+          8,
+          10,
+          11,
+          12,
+          13,
+          15,
+          20
+        ]
+      }
+    }
+  },
+  "profiles": {
+    "sinhala": {
+      "ranking": {
+        "layer_index": [
+          20,
+          6,
+          7,
+          3,
+          4,
+          8,
+          2,
+          11,
+          10,
+          15,
+          13,
+          12,
+          5,
+          16,
+          17,
+          9,
+          14,
+          1,
+          19,
+          18,
+          0,
+          21,
+          22,
+          23
+        ],
+        "layer_number": [
+          21,
+          7,
+          8,
+          4,
+          5,
+          9,
+          3,
+          12,
+          11,
+          16,
+          14,
+          13,
+          6,
+          17,
+          18,
+          10,
+          15,
+          2,
+          20,
+          19,
+          1,
+          22,
+          23,
+          24
+        ]
+      },
+      "rms_normalized": [
+        0.02219092,
+        0.03883974,
+        0.04804663,
+        0.05200275,
+        0.04904239,
+        0.04375946,
+        0.05359035,
+        0.05327089,
+        0.0484936,
+        0.04038793,
+        0.04537054,
+        0.04631215,
+        0.04515963,
+        0.04524753,
+        0.04034343,
+        0.04526905,
+        0.0427739,
+        0.04275346,
+        0.02774155,
+        0.03218995,
+        0.09403352,
+        0.02138462,
+        0.01157711,
+        0.01021888
+      ],
+      "top_k": {
+        "4": {
+          "layer_index": [
+            3,
+            6,
+            7,
+            20
+          ],
+          "layer_number": [
+            4,
+            7,
+            8,
+            21
+          ],
+          "score_share": 0.252898
+        },
+        "8": {
+          "layer_index": [
+            2,
+            3,
+            4,
+            6,
+            7,
+            8,
+            11,
+            20
+          ],
+          "layer_number": [
+            3,
+            4,
+            5,
+            7,
+            8,
+            9,
+            12,
+            21
+          ],
+          "score_share": 0.444792
+        },
+        "12": {
+          "layer_index": [
+            2,
+            3,
+            4,
+            6,
+            7,
+            8,
+            10,
+            11,
+            12,
+            13,
+            15,
+            20
+          ],
+          "layer_number": [
+            3,
+            4,
+            5,
+            7,
+            8,
+            9,
+            11,
+            12,
+            13,
+            14,
+            16,
+            21
+          ],
+          "score_share": 0.625839
+        }
+      }
+    },
+    "tamil": {
+      "ranking": {
+        "layer_index": [
+          20,
+          6,
+          7,
+          3,
+          11,
+          15,
+          4,
+          2,
+          8,
+          16,
+          17,
+          13,
+          12,
+          10,
+          5,
+          14,
+          9,
+          1,
+          19,
+          18,
+          21,
+          0,
+          22,
+          23
+        ],
+        "layer_number": [
+          21,
+          7,
+          8,
+          4,
+          12,
+          16,
+          5,
+          3,
+          9,
+          17,
+          18,
+          14,
+          13,
+          11,
+          6,
+          15,
+          10,
+          2,
+          20,
+          19,
+          22,
+          1,
+          23,
+          24
+        ]
+      },
+      "rms_normalized": [
+        0.02085072,
+        0.03698986,
+        0.04669878,
+        0.05038783,
+        0.04717693,
+        0.04233733,
+        0.05223378,
+        0.05127687,
+        0.0466709,
+        0.03824937,
+        0.04300202,
+        0.04748817,
+        0.04306118,
+        0.04423673,
+        0.04224291,
+        0.04721386,
+        0.04462493,
+        0.04434989,
+        0.02929174,
+        0.03310989,
+        0.10500754,
+        0.02172394,
+        0.01152481,
+        0.01025002
+      ],
+      "top_k": {
+        "4": {
+          "layer_index": [
+            3,
+            6,
+            7,
+            20
+          ],
+          "layer_number": [
+            4,
+            7,
+            8,
+            21
+          ],
+          "score_share": 0.258906
+        },
+        "8": {
+          "layer_index": [
+            2,
+            3,
+            4,
+            6,
+            7,
+            11,
+            15,
+            20
+          ],
+          "layer_number": [
+            3,
+            4,
+            5,
+            7,
+            8,
+            12,
+            16,
+            21
+          ],
+          "score_share": 0.447484
+        },
+        "12": {
+          "layer_index": [
+            2,
+            3,
+            4,
+            6,
+            7,
+            8,
+            11,
+            13,
+            15,
+            16,
+            17,
+            20
+          ],
+          "layer_number": [
+            3,
+            4,
+            5,
+            7,
+            8,
+            9,
+            12,
+            14,
+            16,
+            17,
+            18,
+            21
+          ],
+          "score_share": 0.627366
+        }
+      }
+    },
+    "combined": {
+      "ranking": {
+        "layer_index": [
+          20,
+          6,
+          7,
+          3,
+          4,
+          8,
+          2,
+          11,
+          15,
+          13,
+          10,
+          12,
+          16,
+          17,
+          5,
+          14,
+          9,
+          1,
+          19,
+          18,
+          21,
+          0,
+          22,
+          23
+        ],
+        "layer_number": [
+          21,
+          7,
+          8,
+          4,
+          5,
+          9,
+          3,
+          12,
+          16,
+          14,
+          11,
+          13,
+          17,
+          18,
+          6,
+          15,
+          10,
+          2,
+          20,
+          19,
+          22,
+          1,
+          23,
+          24
+        ]
+      },
+      "rms_normalized": [
+        0.02152082,
+        0.0379148,
+        0.0473727,
+        0.05119529,
+        0.04810966,
+        0.0430484,
+        0.05291206,
+        0.05227388,
+        0.04758225,
+        0.03931865,
+        0.04418628,
+        0.04690016,
+        0.0441104,
+        0.04474213,
+        0.04129317,
+        0.04624146,
+        0.04369942,
+        0.04355168,
+        0.02851665,
+        0.03264992,
+        0.09952053,
+        0.02155428,
+        0.01155096,
+        0.01023445
+      ],
+      "top_k": {
+        "4": {
+          "layer_index": [
+            3,
+            6,
+            7,
+            20
+          ],
+          "layer_number": [
+            4,
+            7,
+            8,
+            21
+          ],
+          "score_share": 0.255902
+        },
+        "8": {
+          "layer_index": [
+            2,
+            3,
+            4,
+            6,
+            7,
+            8,
+            11,
+            20
+          ],
+          "layer_number": [
+            3,
+            4,
+            5,
+            7,
+            8,
+            9,
+            12,
+            21
+          ],
+          "score_share": 0.445867
+        },
+        "12": {
+          "layer_index": [
+            2,
+            3,
+            4,
+            6,
+            7,
+            8,
+            10,
+            11,
+            12,
+            13,
+            15,
+            20
+          ],
+          "layer_number": [
+            3,
+            4,
+            5,
+            7,
+            8,
+            9,
+            11,
+            12,
+            13,
+            14,
+            16,
+            21
+          ],
+          "score_share": 0.625147
+        }
+      }
+    }
+  },
+  "cross_language_spearman": {
+    "rms": 0.953913,
+    "taylor": 0.967826
+  },
+  "stability": {
+    "spearman_first_n_vs_all": {
+      "1": 0.928696,
+      "2": 0.988696,
+      "4": 0.971304,
+      "8": 0.954783,
+      "16": 0.985217,
+      "32": 0.992174
+    },
+    "spearman_odd_vs_even": 0.987826
+  }
+}

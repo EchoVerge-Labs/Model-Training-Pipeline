@@ -1,0 +1,17 @@
+{
+  "profile": "reports/grad-profile/xlsr300m-base-qkvo-si-ta-64x200s-seed0",
+  "profile_name": "xlsr300m-base-qkvo-si-ta-64x200s-seed0",
+  "metrics": [
+    "rms",
+    "taylor"
+  ],
+  "targets": [
+    "q_proj",
+    "v_proj"
+  ],
+  "top_k": [
+    4,
+    8,
+    12
+  ]
+}
