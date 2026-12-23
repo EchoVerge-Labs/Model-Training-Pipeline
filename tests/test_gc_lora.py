@@ -94,7 +94,7 @@ def test_injection_into_wavlm_is_exact_at_init_and_trains_only_the_branches(stab
     stock = WavLMModel(config).to(device).double().eval()
     patched = WavLMModel(config).to(device).double().eval()
     patched.load_state_dict(stock.state_dict())
-    assert apply_pecopt(patched, PECoPTConfig(method="gc_lora", gc_lora_stem=False)) == 2
+    assert apply_pecopt(patched, PECoPTConfig(method="gc_lora")) == 2
     patched.double()
 
     x = torch.randn(2, 4000, device=device, dtype=torch.float64)

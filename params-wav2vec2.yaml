@@ -53,6 +53,13 @@ pretrain:
   keep_last_n_checkpoints: 5
   milestone_checkpoints: [4500, 9000, 13500]   # 10, 20, 30 passes
 
+  # PE-CoPT (configs/variants/gclora.yaml) trains only its adapters: the contrastive heads
+  # are pretrained and stay frozen, so there is no head to warm up. The other pecopt
+  # settings are the defaults (pipeline.pecopt.config). A full-CoPT run's fingerprint leaves
+  # this field out, so it changes no existing run.
+  pecopt:
+    head_warmup_updates: 0
+
   # Waveform normalisation is not a setting: it follows base_model's do_normalize
   # (true here too), as on the other branches.
 
@@ -73,7 +80,7 @@ benchmark:
   tasks: "asr,sid,er,sd,asv,ic"   # all six families: a leaderboard row covers every task
   seeds: "0,1,2"
   slsb_data_dir: ../SLSB-benchmark/data    # relative to this repo root
-  slsb_version: "0.5.2"   # protocol v0.5; scores from other versions are not comparable
+  slsb_version: "0.5.3"   # protocol v0.5; scores from other versions are not comparable
   # results are logged to the SLSB leaderboard (SLSB-benchmark.mlflow, slsb-<protocol>)
   # Frozen baselines in the results table (make report), by model key: each is that model's
   # base, benchmarked once with `make bench MODEL=<key> FROZEN=1` -> reports/<its name>/bench/.

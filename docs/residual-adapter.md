@@ -3,7 +3,8 @@
 `pretrain.pecopt.method: residual_adapter` (variant `configs/variants/adapter.yaml`). The run
 freezes the whole encoder, CNN included, and trains a bottleneck adapter in every transformer
 layer plus the masked-prediction head, with the same SSL loss as full CoPT. Supported for
-**WavLM** (masked-prediction trainer) only.
+**WavLM** (masked-prediction trainer) and **XLS-R / wav2vec2** (contrastive trainer; see
+[XLS-R and wav2vec2](#xls-r-and-wav2vec2)).
 
 ## The adapter
 
@@ -25,6 +26,24 @@ Always pick a variant: the bare code default is neither of the two intended runs
 `adapter_placement` may also be `after_attention` or `after_ffn` (sublayer output, before its
 skip connection). A change to any of these is not visible in the run name, so give such a
 variant its own `tag`.
+
+## XLS-R and wav2vec2
+
+`make train MODEL=xlsr VARIANT=configs/variants/adapter.yaml` (run
+`xlsr300m-adapter-si-ta-200h-v2-b16`) trains the same adapter after each of the 24 layers,
+with the same `adapter_lr` as WavLM (untuned). What differs:
+
+- **What h is.** XLS-R uses the stable-layer-norm layer, whose output is the residual stream
+  before the encoder's final LayerNorm. transformers records that stream as the last hidden
+  state, so every probed layer state includes its adapter.
+- **Only the adapters train: 860,544 parameters.** The CNN, quantizer, project_q and
+  project_hid stay frozen. `head_warmup_updates` is 0 (there is no new head).
+- **Only `after_layer`, without a CNN adapter**; other settings are refused.
+- **Checkpoints** hold the whole Wav2Vec2ForPreTraining (bit-identical to the base) plus
+  `residual_adapter.safetensors`, keys relative to the Wav2Vec2Model, and `pecopt.json`
+  (patch `wav2vec2-residual-adapter-forward-v1`).
+- **Benchmarking needs slsb >= 0.5.6** (`params-xlsr.yaml` pins it). `params-wav2vec2.yaml`
+  still pins 0.5.3: raise it before benchmarking a wav2vec2 adapter run.
 
 ## Which run for what
 

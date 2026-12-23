@@ -71,6 +71,19 @@ def test_ckpt_and_bench_refuse_a_pe_checkpoint_slsb_cannot_load(tmp_path):
     with pytest.raises(SlsbNotFound, match="stem"):
         require_pe_capable(stem, "0.5.1")
     require_pe_capable(stem, "0.5.2")
+    xlsr = _checkpoint(tmp_path / "xlsr")
+    (xlsr / PECOPT_FILE).write_text(
+        json.dumps(
+            {
+                "adapter_file": "gc_lora.safetensors",
+                "lora_b_abs_max": 0.1,
+                "encoder_class": "Wav2Vec2Model",
+            }
+        )
+    )
+    with pytest.raises(SlsbNotFound, match="wav2vec 2.0"):
+        require_pe_capable(xlsr, "0.5.2")
+    require_pe_capable(xlsr, "0.5.3")
     require_pe_capable(plain, "0.5.0")  # full CoPT and HF ids are not affected
     require_pe_capable("microsoft/wavlm-large", "0.5.0")
     stderr = "ok\nSome weights of X were not used when initializing Y: [a]\nfine\n"
@@ -97,3 +110,24 @@ def test_pe_results_must_show_the_adapters_were_loaded(tmp_path):
             require_adapters_loaded(ckpt, summary)
     plain = _checkpoint(tmp_path / "plain", pecopt=False, adapters=False)
     require_adapters_loaded(plain, {})  # full CoPT and HF ids need no evidence
+
+
+def test_residual_adapters_on_wav2vec2_need_a_newer_slsb(tmp_path):
+    import pytest
+
+    from pipeline.eval.slsb import SlsbNotFound, require_pe_capable
+
+    ckpt = _checkpoint(tmp_path / "xlsr")
+    (ckpt / PECOPT_FILE).write_text(
+        json.dumps(
+            {
+                "adapter_file": "gc_lora.safetensors",
+                "lora_b_abs_max": 0.1,
+                "encoder_class": "Wav2Vec2Model",
+                "method": "residual_adapter",
+            }
+        )
+    )
+    with pytest.raises(SlsbNotFound, match="residual adapters"):
+        require_pe_capable(ckpt, "0.5.4")
+    require_pe_capable(ckpt, "0.5.6")

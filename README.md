@@ -47,7 +47,7 @@ cd ~/EchoVerge-LABS/Model-Training-Pipeline   # or wherever this server's checko
 git status                       # the branch you mean, and no uncommitted code (training refuses it)
 source .venv/bin/activate        # make train needs `torchrun` from the venv
 set -a; source .env; set +a      # DagsHub login for MLflow (DAGSHUB_USER / DAGSHUB_TOKEN)
-make check-slsb                  # the slsb make ckpt / make bench will run: must say slsb 0.5.0
+make check-slsb                  # the slsb make ckpt / make bench will run: must say slsb 0.5.3
 ```
 
 `make train` and `make phase0` start **real, hours-to-days-long GPU jobs on shared hardware**:
@@ -57,9 +57,9 @@ run them in `tmux`, and check nothing else of this pipeline is running on the GP
 
 ### 1. Once per server: install
 
-See [Setup](#setup): the venv, `make setup`, `slsb` from `../SLSB-benchmark` at v0.5.0, and
+See [Setup](#setup): the venv, `make setup`, `slsb` from `../SLSB-benchmark` at v0.5.3, and
 `.env` from `.env.example`. Then `make test` (GPU) and `make lint` should both pass, and
-`make check-slsb` should print `slsb 0.5.0`.
+`make check-slsb` should print `slsb 0.5.3`.
 
 ### 2. Once per server: the training data (data A)
 
@@ -249,7 +249,7 @@ cp .env.example .env              # then fill DAGSHUB_TOKEN, GOOGLE_SHEET_ID,
                                   #           GOOGLE_CLIENT_SECRET_JSON, HF_TOKEN
 ```
 
-> **slsb:** install it from the sibling **`../SLSB-benchmark`** checkout at **v0.5.0**, which is
+> **slsb:** install it from the sibling **`../SLSB-benchmark`** checkout at **v0.5.3**, which is
 > what `make ckpt`/`make bench` use for the CLI, its benchmark data (`benchmark.slsb_data_dir`)
 > and its leaderboard logger (`scripts/log_results.py`). Both look for the `slsb` executable in
 > this order: `SLSB_BIN`, then `../SLSB-benchmark/.venv/bin/slsb`, then `slsb` on `PATH`. If this
@@ -416,9 +416,9 @@ more with `VARIANT=` (comma-separated), and the run's name follows:
 |---|---|---|
 | `cnn.yaml` | the CNN feature encoder trains (full CoPT) | `…-cnn` |
 | `homog.yaml` | language-homogeneous updates | `…-homog` |
-| `gclora.yaml` | PE-CoPT with GC-LoRA on every W_o plus LoRA on the CNN convs (WavLM; see [docs/gc-lora.md](docs/gc-lora.md)) | method slot |
-| `gclora-*.yaml` | GC-LoRA pilots, head-only reference, LoRA-Output control, no-stem ablation, smoke | `…-u1500-v2-lr6e-5`, `…-v2-loraout`, `…-v2-nostem`, … |
-| `adapter.yaml`, `adapter-*.yaml` | PE-CoPT residual adapters: size-matched, paper-style, LR pilots, smoke (WavLM; see [docs/residual-adapter.md](docs/residual-adapter.md)) | method slot |
+| `gclora.yaml` | PE-CoPT with GC-LoRA on every W_o, CNN frozen (WavLM, XLS-R, wav2vec2; see [docs/gc-lora.md](docs/gc-lora.md)) | method slot |
+| `gclora-*.yaml` | GC-LoRA pilots, head-only reference, LoRA-Output control, CNN stem LoRA ablation, smoke | `…-u1500-v2-lr6e-5`, `…-v2-loraout`, `…-v2-stem`, … |
+| `adapter.yaml`, `adapter-*.yaml` | PE-CoPT residual adapters: size-matched, paper-style, LR pilots, smoke (WavLM; `adapter.yaml` also XLS-R, wav2vec2; see [docs/residual-adapter.md](docs/residual-adapter.md)) | method slot |
 | `lora.yaml` | PE-CoPT LoRA (template, not implemented yet) | method slot |
 | `smoke-1h.yaml` | 1 h selection, 68 updates, ER-only benchmark, the 200 h k-means; tag `smoke` | `…-si-ta-1h-v2-smoke` |
 
@@ -661,7 +661,7 @@ src/pipeline/
     contrastive.py             XLS-R / wav2vec2
     masked_model.py            backbone + linear cluster-id head
     language_batching.py       language-homogeneous updates (homog)
-  pecopt/                   full_copt (default), GC-LoRA, residual adapters (residual_adapter.py), LoRA template
+  pecopt/                   full_copt (default), GC-LoRA (gc_lora.py; gc_lora_wav2vec2.py for XLS-R), residual adapters (residual_adapter.py), LoRA template
   data/                     snapshot_catalog / drive_index / select / materialise / shard
   labels/                   fit_kmeans / assign_cluster_labels / layer_features (k-means targets)
   eval/                     select_checkpoint / benchmark (+ slsb.py) / report / layer_drift
