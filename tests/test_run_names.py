@@ -371,6 +371,17 @@ def test_a_hand_set_run_name_must_follow_the_convention(tmp_path, name, problem)
         Params.from_yaml("params-xlsr.yaml", [str(overlay)])
 
 
+def test_an_imported_selection_records_its_source_instead_of_the_catalog(tmp_path):
+    from pipeline.data.select import SELECTION_FILE, claim_manifest_dir
+
+    d = DataParams.from_yaml("params-data.yaml")
+    d.select.manifest_dir = str(tmp_path)
+    source = {"train_csv_sha256": "abc"}
+    claim_manifest_dir(d, {"train.jsonl": "x\n"}, source=source)
+    record = json.loads((tmp_path / SELECTION_FILE).read_text())
+    assert record["imported_from"] == source and "catalog_sha256" not in record
+
+
 def test_every_model_shares_the_2000h_selection():
     params = [
         Params.from_yaml(f"params-{key}.yaml", [V + "2000h.yaml"])
