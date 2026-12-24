@@ -11,6 +11,7 @@ pretrain:
   # Every 4,500 updates, as in the 200 h runs, so the first three line up with theirs. The
   # share of the summed learning rate spent by each: 12, 31, 50, 69, 86, 94, 97, 99, 100, 100%.
   milestone_checkpoints: [4500, 9000, 13500, 18000, 22500, 27000, 31500, 36000, 40500, 45000]
+  save_every_updates: 500              # a power cut loses at most ~4 h (WavLM), not ~12 h
   keep_last_n_checkpoints: 2           # 3.6 GB each for the large models
 checkpoint_selection:
   # Three seeds: at 200 h the best milestones differed by less than one probe seed's noise.
