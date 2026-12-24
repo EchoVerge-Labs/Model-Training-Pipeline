@@ -422,7 +422,7 @@ It writes nothing if a clip is not `tagged=yes`, comes from an excluded channel 
 default `aaivu`), is listed twice, has another size on disk, or shares a source with the dev
 clips, or if a language is more than 2% off its hours. `selection.json` records the sha256 of
 both CSVs. Pass the same `VARIANT` to every later stage: it also sets 27,000 updates (about 5.4
-passes), five milestones and a 3-seed ASR probe for `make ckpt`. The label files (about 400 MB
+passes), six milestones and a 3-seed ASR probe with a speaker tie-break for `make ckpt`. The label files (about 400 MB
 each) are not in git; copy one with its `.provenance.json` and its k-means model to reuse it.
 
 ### Variants and tags

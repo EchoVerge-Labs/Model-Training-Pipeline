@@ -9,8 +9,14 @@ pretrain:
   # here the peak rate is held until 12,000.
   max_updates: 27000
   warmup_updates: 2000                 # the 7.4% share of the 200 h runs
-  milestone_checkpoints: [9000, 13500, 18000, 22500, 27000]
+  # Every 3,000 updates while the weights still move, then the last. The share of the summed
+  # learning rate spent by each: 35, 56, 77, 91, 97, 100%. Checkpoints between 18,000 and
+  # 27,000 are nearly the same model, so scoring them would only compare probe noise.
+  milestone_checkpoints: [6000, 9000, 12000, 15000, 18000, 27000]
   keep_last_n_checkpoints: 2           # 3.6 GB each for the large models
 checkpoint_selection:
   # Three seeds: at 200 h the best milestones differed by less than one probe seed's noise.
   proxy_seed: "0,1,2"
+  tie_break:
+    margin: 0.002                      # repeated ASR probes of one checkpoint differ by this
+    tasks: [sid, asv]
