@@ -1,0 +1,712 @@
+{
+  "index_convention": "layer_index is zero-based (0..L-1): the index into <backbone>.encoder.layers, and what HF PEFT's LoraConfig(layers_to_transform=...) expects. layer_number = layer_index + 1 (1..L) is for people and papers.",
+  "num_layers": 24,
+  "targets": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "out_proj"
+  ],
+  "metric": "rms",
+  "primary_profile": "combined",
+  "selection": {
+    "4": {
+      "layer_index": [
+        2,
+        20,
+        22,
+        23
+      ],
+      "layer_number": [
+        3,
+        21,
+        23,
+        24
+      ],
+      "module_names": [
+        "backbone.encoder.layers.2.attention.q_proj",
+        "backbone.encoder.layers.2.attention.k_proj",
+        "backbone.encoder.layers.2.attention.v_proj",
+        "backbone.encoder.layers.2.attention.out_proj",
+        "backbone.encoder.layers.20.attention.q_proj",
+        "backbone.encoder.layers.20.attention.k_proj",
+        "backbone.encoder.layers.20.attention.v_proj",
+        "backbone.encoder.layers.20.attention.out_proj",
+        "backbone.encoder.layers.22.attention.q_proj",
+        "backbone.encoder.layers.22.attention.k_proj",
+        "backbone.encoder.layers.22.attention.v_proj",
+        "backbone.encoder.layers.22.attention.out_proj",
+        "backbone.encoder.layers.23.attention.q_proj",
+        "backbone.encoder.layers.23.attention.k_proj",
+        "backbone.encoder.layers.23.attention.v_proj",
+        "backbone.encoder.layers.23.attention.out_proj"
+      ],
+      "peft": {
+        "target_modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "out_proj"
+        ],
+        "layers_to_transform": [
+          2,
+          20,
+          22,
+          23
+        ]
+      }
+    },
+    "8": {
+      "layer_index": [
+        1,
+        2,
+        4,
+        6,
+        20,
+        21,
+        22,
+        23
+      ],
+      "layer_number": [
+        2,
+        3,
+        5,
+        7,
+        21,
+        22,
+        23,
+        24
+      ],
+      "module_names": [
+        "backbone.encoder.layers.1.attention.q_proj",
+        "backbone.encoder.layers.1.attention.k_proj",
+        "backbone.encoder.layers.1.attention.v_proj",
+        "backbone.encoder.layers.1.attention.out_proj",
+        "backbone.encoder.layers.2.attention.q_proj",
+        "backbone.encoder.layers.2.attention.k_proj",
+        "backbone.encoder.layers.2.attention.v_proj",
+        "backbone.encoder.layers.2.attention.out_proj",
+        "backbone.encoder.layers.4.attention.q_proj",
+        "backbone.encoder.layers.4.attention.k_proj",
+        "backbone.encoder.layers.4.attention.v_proj",
+        "backbone.encoder.layers.4.attention.out_proj",
+        "backbone.encoder.layers.6.attention.q_proj",
+        "backbone.encoder.layers.6.attention.k_proj",
+        "backbone.encoder.layers.6.attention.v_proj",
+        "backbone.encoder.layers.6.attention.out_proj",
+        "backbone.encoder.layers.20.attention.q_proj",
+        "backbone.encoder.layers.20.attention.k_proj",
+        "backbone.encoder.layers.20.attention.v_proj",
+        "backbone.encoder.layers.20.attention.out_proj",
+        "backbone.encoder.layers.21.attention.q_proj",
+        "backbone.encoder.layers.21.attention.k_proj",
+        "backbone.encoder.layers.21.attention.v_proj",
+        "backbone.encoder.layers.21.attention.out_proj",
+        "backbone.encoder.layers.22.attention.q_proj",
+        "backbone.encoder.layers.22.attention.k_proj",
+        "backbone.encoder.layers.22.attention.v_proj",
+        "backbone.encoder.layers.22.attention.out_proj",
+        "backbone.encoder.layers.23.attention.q_proj",
+        "backbone.encoder.layers.23.attention.k_proj",
+        "backbone.encoder.layers.23.attention.v_proj",
+        "backbone.encoder.layers.23.attention.out_proj"
+      ],
+      "peft": {
+        "target_modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "out_proj"
+        ],
+        "layers_to_transform": [
+          1,
+          2,
+          4,
+          6,
+          20,
+          21,
+          22,
+          23
+        ]
+      }
+    },
+    "12": {
+      "layer_index": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        10,
+        20,
+        21,
+        22,
+        23
+      ],
+      "layer_number": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        11,
+        21,
+        22,
+        23,
+        24
+      ],
+      "module_names": [
+        "backbone.encoder.layers.1.attention.q_proj",
+        "backbone.encoder.layers.1.attention.k_proj",
+        "backbone.encoder.layers.1.attention.v_proj",
+        "backbone.encoder.layers.1.attention.out_proj",
+        "backbone.encoder.layers.2.attention.q_proj",
+        "backbone.encoder.layers.2.attention.k_proj",
+        "backbone.encoder.layers.2.attention.v_proj",
+        "backbone.encoder.layers.2.attention.out_proj",
+        "backbone.encoder.layers.3.attention.q_proj",
+        "backbone.encoder.layers.3.attention.k_proj",
+        "backbone.encoder.layers.3.attention.v_proj",
+        "backbone.encoder.layers.3.attention.out_proj",
+        "backbone.encoder.layers.4.attention.q_proj",
+        "backbone.encoder.layers.4.attention.k_proj",
+        "backbone.encoder.layers.4.attention.v_proj",
+        "backbone.encoder.layers.4.attention.out_proj",
+        "backbone.encoder.layers.5.attention.q_proj",
+        "backbone.encoder.layers.5.attention.k_proj",
+        "backbone.encoder.layers.5.attention.v_proj",
+        "backbone.encoder.layers.5.attention.out_proj",
+        "backbone.encoder.layers.6.attention.q_proj",
+        "backbone.encoder.layers.6.attention.k_proj",
+        "backbone.encoder.layers.6.attention.v_proj",
+        "backbone.encoder.layers.6.attention.out_proj",
+        "backbone.encoder.layers.7.attention.q_proj",
+        "backbone.encoder.layers.7.attention.k_proj",
+        "backbone.encoder.layers.7.attention.v_proj",
+        "backbone.encoder.layers.7.attention.out_proj",
+        "backbone.encoder.layers.10.attention.q_proj",
+        "backbone.encoder.layers.10.attention.k_proj",
+        "backbone.encoder.layers.10.attention.v_proj",
+        "backbone.encoder.layers.10.attention.out_proj",
+        "backbone.encoder.layers.20.attention.q_proj",
+        "backbone.encoder.layers.20.attention.k_proj",
+        "backbone.encoder.layers.20.attention.v_proj",
+        "backbone.encoder.layers.20.attention.out_proj",
+        "backbone.encoder.layers.21.attention.q_proj",
+        "backbone.encoder.layers.21.attention.k_proj",
+        "backbone.encoder.layers.21.attention.v_proj",
+        "backbone.encoder.layers.21.attention.out_proj",
+        "backbone.encoder.layers.22.attention.q_proj",
+        "backbone.encoder.layers.22.attention.k_proj",
+        "backbone.encoder.layers.22.attention.v_proj",
+        "backbone.encoder.layers.22.attention.out_proj",
+        "backbone.encoder.layers.23.attention.q_proj",
+        "backbone.encoder.layers.23.attention.k_proj",
+        "backbone.encoder.layers.23.attention.v_proj",
+        "backbone.encoder.layers.23.attention.out_proj"
+      ],
+      "peft": {
+        "target_modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "out_proj"
+        ],
+        "layers_to_transform": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          20,
+          21,
+          22,
+          23
+        ]
+      }
+    }
+  },
+  "profiles": {
+    "sinhala": {
+      "ranking": {
+        "layer_index": [
+          22,
+          23,
+          2,
+          4,
+          20,
+          1,
+          21,
+          6,
+          5,
+          3,
+          7,
+          10,
+          8,
+          12,
+          0,
+          19,
+          18,
+          13,
+          17,
+          11,
+          14,
+          9,
+          15,
+          16
+        ],
+        "layer_number": [
+          23,
+          24,
+          3,
+          5,
+          21,
+          2,
+          22,
+          7,
+          6,
+          4,
+          8,
+          11,
+          9,
+          13,
+          1,
+          20,
+          19,
+          14,
+          18,
+          12,
+          15,
+          10,
+          16,
+          17
+        ]
+      },
+      "rms_normalized": [
+        0.01590688,
+        0.01964634,
+        0.02100109,
+        0.01861513,
+        0.02000622,
+        0.01862324,
+        0.01887963,
+        0.01768146,
+        0.01606864,
+        0.01376765,
+        0.01643607,
+        0.01493503,
+        0.01596327,
+        0.01523909,
+        0.01485913,
+        0.01241295,
+        0.01222691,
+        0.01504506,
+        0.01542391,
+        0.01562034,
+        0.0199944,
+        0.01915822,
+        0.58148358,
+        0.05100578
+      ],
+      "top_k": {
+        "4": {
+          "layer_index": [
+            2,
+            4,
+            22,
+            23
+          ],
+          "layer_number": [
+            3,
+            5,
+            23,
+            24
+          ],
+          "score_share": 0.673497
+        },
+        "8": {
+          "layer_index": [
+            1,
+            2,
+            4,
+            6,
+            20,
+            21,
+            22,
+            23
+          ],
+          "layer_number": [
+            2,
+            3,
+            5,
+            7,
+            21,
+            22,
+            23,
+            24
+          ],
+          "score_share": 0.751175
+        },
+        "12": {
+          "layer_index": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            10,
+            20,
+            21,
+            22,
+            23
+          ],
+          "layer_number": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            11,
+            21,
+            22,
+            23,
+            24
+          ],
+          "score_share": 0.822531
+        }
+      }
+    },
+    "tamil": {
+      "ranking": {
+        "layer_index": [
+          22,
+          23,
+          20,
+          21,
+          4,
+          2,
+          6,
+          5,
+          7,
+          1,
+          10,
+          12,
+          19,
+          3,
+          18,
+          8,
+          17,
+          13,
+          14,
+          11,
+          0,
+          9,
+          15,
+          16
+        ],
+        "layer_number": [
+          23,
+          24,
+          21,
+          22,
+          5,
+          3,
+          7,
+          6,
+          8,
+          2,
+          11,
+          13,
+          20,
+          4,
+          19,
+          9,
+          18,
+          14,
+          15,
+          12,
+          1,
+          10,
+          16,
+          17
+        ]
+      },
+      "rms_normalized": [
+        0.01574461,
+        0.01886747,
+        0.02045802,
+        0.01826045,
+        0.02056136,
+        0.01930549,
+        0.01994003,
+        0.01898796,
+        0.017458,
+        0.01507899,
+        0.01861384,
+        0.01722609,
+        0.01835245,
+        0.01734546,
+        0.01723834,
+        0.01403593,
+        0.01388762,
+        0.01740426,
+        0.01806414,
+        0.01831095,
+        0.02338299,
+        0.02189079,
+        0.54422284,
+        0.05536189
+      ],
+      "top_k": {
+        "4": {
+          "layer_index": [
+            20,
+            21,
+            22,
+            23
+          ],
+          "layer_number": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "score_share": 0.644859
+        },
+        "8": {
+          "layer_index": [
+            2,
+            4,
+            5,
+            6,
+            20,
+            21,
+            22,
+            23
+          ],
+          "layer_number": [
+            3,
+            5,
+            6,
+            7,
+            21,
+            22,
+            23,
+            24
+          ],
+          "score_share": 0.725123
+        },
+        "12": {
+          "layer_index": [
+            1,
+            2,
+            4,
+            5,
+            6,
+            7,
+            10,
+            12,
+            20,
+            21,
+            22,
+            23
+          ],
+          "layer_number": [
+            2,
+            3,
+            5,
+            6,
+            7,
+            8,
+            11,
+            13,
+            21,
+            22,
+            23,
+            24
+          ],
+          "score_share": 0.799945
+        }
+      }
+    },
+    "combined": {
+      "ranking": {
+        "layer_index": [
+          22,
+          23,
+          20,
+          2,
+          21,
+          4,
+          6,
+          1,
+          5,
+          3,
+          7,
+          10,
+          12,
+          19,
+          8,
+          18,
+          13,
+          17,
+          11,
+          14,
+          0,
+          9,
+          15,
+          16
+        ],
+        "layer_number": [
+          23,
+          24,
+          21,
+          3,
+          22,
+          5,
+          7,
+          2,
+          6,
+          4,
+          8,
+          11,
+          13,
+          20,
+          9,
+          19,
+          14,
+          18,
+          12,
+          15,
+          1,
+          10,
+          16,
+          17
+        ]
+      },
+      "rms_normalized": [
+        0.01582574,
+        0.01925691,
+        0.02072956,
+        0.01843779,
+        0.02028379,
+        0.01896436,
+        0.01940983,
+        0.01833471,
+        0.01676332,
+        0.01442332,
+        0.01752496,
+        0.01608056,
+        0.01715786,
+        0.01629227,
+        0.01604874,
+        0.01322444,
+        0.01305727,
+        0.01622466,
+        0.01674403,
+        0.01696565,
+        0.02168869,
+        0.0205245,
+        0.56285321,
+        0.05318384
+      ],
+      "top_k": {
+        "4": {
+          "layer_index": [
+            2,
+            20,
+            22,
+            23
+          ],
+          "layer_number": [
+            3,
+            21,
+            23,
+            24
+          ],
+          "score_share": 0.658455
+        },
+        "8": {
+          "layer_index": [
+            1,
+            2,
+            4,
+            6,
+            20,
+            21,
+            22,
+            23
+          ],
+          "layer_number": [
+            2,
+            3,
+            5,
+            7,
+            21,
+            22,
+            23,
+            24
+          ],
+          "score_share": 0.73793
+        },
+        "12": {
+          "layer_index": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            10,
+            20,
+            21,
+            22,
+            23
+          ],
+          "layer_number": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            11,
+            21,
+            22,
+            23,
+            24
+          ],
+          "score_share": 0.811192
+        }
+      }
+    }
+  },
+  "cross_language_spearman": {
+    "rms": 0.942609,
+    "taylor": 0.887826
+  },
+  "stability": {
+    "spearman_first_n_vs_all": {
+      "1": 0.88087,
+      "2": 0.97913,
+      "4": 0.958261,
+      "8": 0.989565,
+      "16": 0.992174,
+      "32": 0.996522
+    },
+    "spearman_odd_vs_even": 0.992174
+  }
+}

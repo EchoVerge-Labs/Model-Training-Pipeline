@@ -1,0 +1,22 @@
+profile,comparison,batches,spearman,top4_overlap,top8_overlap,top12_overlap
+sinhala,first 1,1,0.94608696,1,0.875,1
+tamil,first 1,1,0.73652174,0.75,0.75,0.66666667
+combined,first 1,1,0.91391304,1,0.875,0.83333333
+sinhala,first 2,2,0.92869565,1,0.75,0.91666667
+tamil,first 2,2,0.93826087,0.75,1,0.83333333
+combined,first 2,2,0.97217391,1,0.875,0.91666667
+sinhala,first 4,4,0.89913043,0.75,0.75,0.91666667
+tamil,first 4,4,0.8973913,0.75,0.75,0.83333333
+combined,first 4,4,0.96521739,1,0.875,0.91666667
+sinhala,first 8,8,0.97043478,1,0.875,1
+tamil,first 8,8,0.94347826,1,0.875,0.75
+combined,first 8,8,0.98956522,1,1,1
+sinhala,first 16,16,0.98434783,1,0.875,1
+tamil,first 16,16,0.96347826,1,1,0.83333333
+combined,first 16,16,0.99391304,1,1,1
+sinhala,first 32,32,0.99043478,1,0.875,1
+tamil,first 32,32,0.9826087,1,1,0.91666667
+combined,first 32,32,0.99304348,1,1,1
+sinhala,odd vs even,32,0.96,0.75,0.875,1
+tamil,odd vs even,32,0.98869565,1,1,1
+combined,odd vs even,32,0.9773913,1,0.875,1
