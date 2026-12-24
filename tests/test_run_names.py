@@ -390,3 +390,15 @@ def test_every_model_shares_the_2000h_selection():
     assert {p.data_id for p in params} == {"si-ta-2000h"}
     assert {p.select.manifest_dir for p in params} == {"data/manifests/si-ta-2000h"}
     assert {p.shard.output_dir for p in params} == {"data/shars/si-ta-2000h"}
+
+
+@pytest.mark.parametrize("model", ["mhubert147", "hubert", "wavlm"])
+def test_every_experiment_of_a_model_shares_its_2000h_labels(model):
+    def paths(*variants):
+        p = Params.from_yaml(f"params-{model}.yaml", [V + v for v in ("2000h.yaml", *variants)])
+        return p.cluster.kmeans_output, p.pretrain.labels_path
+
+    kmeans, labels = paths()
+    assert kmeans.endswith("-si-ta-2000h.joblib") and labels.endswith("-si-ta-2000h.jsonl.gz")
+    for variant in ("cnn.yaml", "homog.yaml", "lora.yaml", "adapter.yaml", "gclora.yaml"):
+        assert paths(variant) == (kmeans, labels)
