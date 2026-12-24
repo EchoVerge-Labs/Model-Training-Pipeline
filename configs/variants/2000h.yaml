@@ -1,0 +1,7 @@
+# The 2000 h Sinhala+Tamil selection (data id si-ta-2000h, 1000 h per language), shared by
+# every model. Its clips are chosen outside this pipeline and imported with
+# `make import-selection`; `make select` cannot reproduce it.
+# The training length is not set here: the default 13,500 updates are only ~3 passes over
+# 2000 h, and a run that keeps them says so in its name (-u13500).
+select:
+  target_hours: 2000.0

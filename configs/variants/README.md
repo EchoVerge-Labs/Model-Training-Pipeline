@@ -18,6 +18,7 @@ resulting run name with `make name MODEL=<key> VARIANT=...`.
 | `gclora-loraout.yaml` | LoRA-Output control: GC-LoRA without the gated convolution | `-loraout` |
 | `gclora-stem.yaml` | GC-LoRA plus LoRA on every CNN conv (the official recipes' conv-stem LoRA) | `-stem` |
 | `gclora-smoke.yaml` | after `smoke-1h.yaml`: a 20-update head warm-up | `-smoke` |
+| `2000h.yaml` | the shared 2000 h selection (`make import-selection`); set the training length with it | `-si-ta-2000h` |
 | `smoke-1h.yaml` | 1 h selection, 30 passes (68 updates), ER-only benchmark | `-si-ta-1h-smoke` |
 | `gumbel05.yaml` | Gumbel temperature constant at 0.5 (xlsr, wav2vec2 only), to match `xlsr300m-copt200h-cnn-unfreeze` | `-gumbel05` (tag) |
 

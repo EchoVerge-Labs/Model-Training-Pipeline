@@ -369,3 +369,13 @@ def test_a_hand_set_run_name_must_follow_the_convention(tmp_path, name, problem)
     overlay.write_text(yaml.safe_dump({"run_name": name}))
     with pytest.raises(ValueError, match=problem):
         Params.from_yaml("params-xlsr.yaml", [str(overlay)])
+
+
+def test_every_model_shares_the_2000h_selection():
+    params = [
+        Params.from_yaml(f"params-{key}.yaml", [V + "2000h.yaml"])
+        for key in ("mhubert147", "hubert", "wavlm", "xlsr", "wav2vec2")
+    ]
+    assert {p.data_id for p in params} == {"si-ta-2000h"}
+    assert {p.select.manifest_dir for p in params} == {"data/manifests/si-ta-2000h"}
+    assert {p.shard.output_dir for p in params} == {"data/shars/si-ta-2000h"}
