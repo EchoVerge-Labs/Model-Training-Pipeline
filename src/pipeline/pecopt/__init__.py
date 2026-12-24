@@ -1,8 +1,7 @@
 """PE-CoPT (parameter-efficient continued pre-training): config and methods.
 
-`full_copt` (the default) adds nothing. `gc_lora` and `residual_adapter` freeze the encoder
-and train adapters inside it (WavLM, XLS-R / wav2vec2). `lora` is still a template: its module says
-what it will do and raises NotImplementedError.
+`full_copt` (the default) adds nothing. `gc_lora`, `residual_adapter` and `lora` freeze the encoder
+and train adapters inside it (WavLM; XLS-R / wav2vec2 for the first two, and `lora` is being added).
 """
 
 import importlib

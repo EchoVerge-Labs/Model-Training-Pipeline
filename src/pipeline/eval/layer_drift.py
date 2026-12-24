@@ -50,6 +50,13 @@ def load_encoder(path: str, device):
             adapter_placement=record["placement"],
             adapter_cnn=record.get("cnn", False),
         )
+    elif record["method"] == "lora":
+        config = PECoPTConfig(
+            method="lora",
+            lora_rank=record["rank"],
+            lora_alpha=record["alpha"],
+            lora_target_modules=record["target_modules"],
+        )
     else:
         config = PECoPTConfig(
             method=record["method"],
