@@ -407,6 +407,23 @@ against the index, records that path (not the bare name) in the manifests, and g
 a unique id. Repeated sheet rows are collapsed; rows that don't resolve to exactly one file are
 set aside in `reports/data/<data id>/unresolved_clips.csv` rather than guessed.
 
+**Importing a selection made elsewhere (2000 h).** `make select` picks whole channels and cannot
+balance programmes and speakers, so the 2000 h selection (`si-ta-2000h`, 1000 h per language) is
+chosen outside the pipeline and imported. All five models then use the same clips:
+
+```bash
+export D="VARIANT=configs/variants/2000h.yaml"
+make import-selection $D TRAIN_CSV=… DEV_CSV=… CHECK=1   # check only
+make import-selection $D TRAIN_CSV=… DEV_CSV=…           # -> data/manifests/si-ta-2000h/
+make shard $D                                            # once per server, for every model
+```
+
+It writes nothing if a clip is not `tagged=yes`, comes from an excluded channel (`FORBID=`,
+default `aaivu`), is listed twice, has another size on disk, or shares a source with the dev
+clips, or if a language is more than 2% off its hours. `selection.json` records the sha256 of
+both CSVs. Pass the same `VARIANT` to every later stage, with the training length set: the
+default 13,500 updates are only about 3 passes over 2000 h.
+
 ### Variants and tags
 
 A **variant** is an overlay in `configs/variants/` holding only what it changes; pass one or
@@ -419,6 +436,7 @@ more with `VARIANT=` (comma-separated), and the run's name follows:
 | `gclora.yaml` | PE-CoPT with GC-LoRA on every W_o, CNN frozen (WavLM, XLS-R, wav2vec2; see [docs/gc-lora.md](docs/gc-lora.md)) | method slot |
 | `gclora-*.yaml` | GC-LoRA pilots, head-only reference, LoRA-Output control, CNN stem LoRA ablation, smoke | `…-u1500-v2-lr6e-5`, `…-v2-loraout`, `…-v2-stem`, … |
 | `adapter.yaml`, `lora.yaml` | other PE-CoPT methods (templates, not implemented yet) | method slot |
+| `2000h.yaml` | the shared 2000 h selection (see [New selections](#new-selections)) | `…-si-ta-2000h` |
 | `smoke-1h.yaml` | 1 h selection, 68 updates, ER-only benchmark, the 200 h k-means; tag `smoke` | `…-si-ta-1h-v2-smoke` |
 
 ```bash
@@ -644,7 +662,7 @@ Code is grouped by concern; a model differs from another only by its registry sp
 ```
 params-data.yaml            shared data selection + sharding
 params-<model>.yaml         one per model: base, objective, cluster, selection, benchmark
-configs/variants/           overlays: cnn, homog, adapter / lora / gclora (+ gclora-*), smoke-1h
+configs/variants/           overlays: cnn, homog, adapter / lora / gclora (+ gclora-*), 2000h, smoke-1h
 docs/gc-lora.md             GC-LoRA continued pre-training: placement, runs, checkpoints, checks
 src/pipeline/
   train.py                  CLI entry point; dispatches on objective family
@@ -660,7 +678,7 @@ src/pipeline/
     masked_model.py            backbone + linear cluster-id head
     language_batching.py       language-homogeneous updates (homog)
   pecopt/                   full_copt (default), GC-LoRA (gc_lora.py; gc_lora_wav2vec2.py for XLS-R), adapter / LoRA templates
-  data/                     snapshot_catalog / drive_index / select / materialise / shard
+  data/                     snapshot_catalog / drive_index / select / import_selection / materialise / shard
   labels/                   fit_kmeans / assign_cluster_labels / layer_features (k-means targets)
   eval/                     select_checkpoint / benchmark (+ slsb.py) / report / layer_drift
 scripts/
