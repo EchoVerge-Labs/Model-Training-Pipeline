@@ -51,7 +51,7 @@ make check-slsb                  # the slsb make ckpt / make bench will run: mus
 ```
 
 `make train` and `make phase0` start **real, hours-to-days-long GPU jobs on shared hardware**:
-run them in `tmux`, and check nothing else of this pipeline is running on the GPU
+run training with `make start` (it opens its own tmux session), and check nothing else of this pipeline is running on the GPU
 (`nvidia-smi`, `tmux ls`). Every per-model target needs `MODEL=` (`mhubert147`, `hubert`,
 `wavlm`, `xlsr`, `wav2vec2`); there is no default.
 
@@ -138,10 +138,11 @@ smoke test, run step 3 for that model first (the smoke variant reuses the 200 h 
 export M="MODEL=xlsr"                         # e.g. "MODEL=wavlm VARIANT=configs/variants/cnn.yaml TAG=…"
 RUN=$(make -s name $M); echo $RUN             # -> xlsr300m-copt-si-ta-200h-v2: is it the run you mean?
 make phase0 MODEL=xlsr                        # first run of a model/variant on this server: memory + time estimate
-tmux new -s "$RUN" "source .venv/bin/activate && make train $M; bash"
-#   13,500 updates; checkpoints every 1,500; milestones 4500/9000/13500. The window activates the
-#   venv itself (a tmux server started earlier would not have it) and stays open if training stops.
-#   detach: Ctrl-b d   |   re-attach: tmux attach -t $RUN
+make start $M                                 # `make train` in a tmux session named $RUN
+#   13,500 updates; checkpoints every 1,500; milestones 4500/9000/13500. It restarts by itself
+#   after a power cut, a reboot or a crash (see "Restarting by itself").
+#   watch: tmux attach -t $RUN   |   leave it running: Ctrl-b d
+#   make status   what is running, its newest checkpoint   |   make stop   stop it for good
 grep -m2 -E "^(Run|Base model):" logs/$RUN/train.log   # the run, its data and its base model
 tail -f reports/$RUN/pretrain_curves.csv      # progress (also the DagsHub ssl-pretraining run $RUN)
 ```
@@ -158,7 +159,7 @@ Before update 0, training stops if:
   (`ALLOW_EXISTING_NAME=1` reuses it on purpose);
 - `models/$RUN/` belongs to a different config or pipeline version.
 
-If training crashes, run the same `make train $M` again: it resumes from the newest checkpoint
+If training stops for good, run the same `make start $M` again: it resumes from the newest checkpoint
 (see [Resuming after a crash](#resuming-after-a-crash)).
 
 ### 6. Every run, after training has finished: in this order
@@ -500,9 +501,31 @@ reuses the 200 h one).
 
 ## Resuming after a crash
 
+### Restarting by itself
+
+`make start` runs `make train` in tmux and brings it back without anyone logging in
+(`scripts/autoresume.sh`). It registers the run in `runs/<name>.run` and adds one `@reboot` line to
+your crontab (once; other lines are kept; no sudo). Then:
+
+- **Power cut or reboot:** once the machine is on again, the tmux session reopens, waits for the GPU
+  and up to 30 minutes for the network (DagsHub), and training resumes from the newest checkpoint.
+- **Crash:** it tries again after a minute, and gives up after 3 failures in a row without a new
+  checkpoint. The next reboot tries again.
+- **Same code:** the run trains from its own checkout of the commit it was started from
+  (`runs/code-<commit>/`), so you can commit, switch branches or leave edits unfinished meanwhile.
+- **It ends** when training finishes, when the health checks stop it, or with `make stop` or Ctrl-C
+  in its window. Continue a stopped run with the same `make start`.
+
+`make start` refuses uncommitted code and a second run on the same GPU. What happened is in
+`logs/<name>/autoresume.log`. It is for one server; start multi-node runs with `make train`.
+The machine must switch itself on when the power returns: that is a BIOS setting, not ours.
+
+### What a resume does
+
 Checkpoints (model + optimizer state + step) are written every `pretrain.save_every_updates`,
 **atomically**: everything lands in a `.tmp` dir that is renamed into place, so a crash
-mid-save can never leave a checkpoint that looks valid. Relaunching the same `make train`
+mid-save can never leave a checkpoint that looks valid, and it is synced to disk first, so neither
+can a power cut. Relaunching the same `make train`
 command **resumes automatically** from the newest complete checkpoint in `models/<name>/`
 (falling back to the previous one if the newest is unreadable), the loss-curve CSV keeps its
 history, and the DagsHub run continues. Relaunching a run that already reached `max_updates`

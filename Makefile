@@ -1,4 +1,4 @@
-.PHONY: setup lint test check-slsb phase0 snapshot index select import-selection pull shard fit-kmeans labels train ckpt bench report name run-name all clean help
+.PHONY: setup lint test check-slsb phase0 snapshot index select import-selection pull shard fit-kmeans labels train start stop status ckpt bench report name run-name all clean help
 
 # Load local credentials/config for recipes. Values already supplied by the
 # shell win over .env (make's own include would otherwise overwrite them, e.g.
@@ -13,7 +13,7 @@ export $(ENV_VARS)
 PYTHON ?= $(if $(wildcard $(CURDIR)/.venv/bin/python),$(CURDIR)/.venv/bin/python,python3)
 export PYTHONPATH := $(CURDIR)/src$(if $(PYTHONPATH),:$(PYTHONPATH))
 
-# Model-specific targets (name, phase0, fit-kmeans, labels, train, ckpt, bench, report, all)
+# Model-specific targets (name, phase0, fit-kmeans, labels, train, start, ckpt, bench, report, all)
 # need MODEL=mhubert147|hubert|wavlm|xlsr|wav2vec2, e.g. `make train MODEL=wavlm`. There is
 # deliberately no default: a forgotten MODEL= would otherwise train the wrong model for days.
 MODEL ?=
@@ -133,6 +133,17 @@ train:  ## continued pre-training of MODEL -> models/<run>/, reports/<run>/ (HuB
 	$(REQUIRE_RUN)
 	@mkdir -p logs/$(RUN)
 	bash -o pipefail -c 'bash scripts/launch_pretrain.sh --config $(CONFIG) $(RUN_ARGS) 2>&1 | tee -a logs/$(RUN)/train.log'
+
+start:  ## `make train` in tmux, restarted by itself after a power cut, a reboot or a crash
+	$(REQUIRE_MODEL)
+	$(REQUIRE_RUN)
+	@MODEL='$(MODEL)' VARIANT='$(VARIANT)' TAG='$(TAG)' bash scripts/autoresume.sh start $(RUN)
+
+stop:  ## stop the run started with `make start`, for good (the same `make start` continues it)
+	@bash scripts/autoresume.sh stop
+
+status:  ## the runs that restart by themselves, and their newest checkpoints
+	@bash scripts/autoresume.sh status
 
 check-slsb:  ## the slsb make ckpt / make bench will run (SLSB_BIN, else ../SLSB-benchmark/.venv, else PATH) and its version
 	@$(PYTHON) -m pipeline.eval.slsb
