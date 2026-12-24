@@ -1,4 +1,4 @@
-.PHONY: setup lint test check-slsb phase0 snapshot index select pull shard fit-kmeans labels train ckpt bench report name run-name all clean help
+.PHONY: setup lint test check-slsb phase0 snapshot index select import-selection pull shard fit-kmeans labels train ckpt bench report name run-name all clean help
 
 # Load local credentials/config for recipes. Values already supplied by the
 # shell win over .env (make's own include would otherwise overwrite them, e.g.
@@ -98,6 +98,15 @@ index:  ## index every wav on the Drive mount (relpath + size)
 
 select:  ## select the training subset (needs `make index` first; FORCE=1 to replace a different selection)
 	$(PYTHON) -m pipeline.data.select --config $(DATA_CONFIG) $(RUN_ARGS) $(if $(FORCE),--force)
+
+# Channels an imported selection may never contain (comma-separated).
+FORBID ?= aaivu
+import-selection:  ## import a selection made elsewhere: TRAIN_CSV= DEV_CSV= VARIANT= (CHECK=1 writes nothing; FORCE=1 replaces)
+	$(if $(and $(TRAIN_CSV),$(DEV_CSV)),,$(error set TRAIN_CSV= and DEV_CSV=, the two lists to import))
+	$(PYTHON) -m pipeline.data.import_selection --config $(DATA_CONFIG) $(RUN_ARGS) \
+	  --train-csv "$(TRAIN_CSV)" --dev-csv "$(DEV_CSV)" \
+	  $(foreach c,$(subst $(comma), ,$(FORBID)),--forbid-channel=$(c)) \
+	  $(if $(CHECK),--check-only) $(if $(FORCE),--force)
 
 pull:  ## copy the selected clips from the Drive mount to data/raw/
 	$(PYTHON) -m pipeline.data.materialise --config $(DATA_CONFIG) $(RUN_ARGS)
