@@ -423,7 +423,9 @@ default `aaivu`), is listed twice, has another size on disk, or shares a source 
 clips, or if a language is more than 2% off its hours. `selection.json` records the sha256 of
 both CSVs. Pass the same `VARIANT` to every later stage: it also sets 45,000 updates (about 9
 passes) for every model, a milestone every 4,500 and a 3-seed ASR probe with a speaker tie-break
-for `make ckpt`. The label files (about 400 MB each) are not in git; copy one with its
+for `make ckpt`. For `xlsr` add `gumbel05.yaml`
+(`VARIANT=configs/variants/2000h.yaml,configs/variants/gumbel05.yaml`), so the Gumbel temperature
+stays at 0.5 as in its 200 h runs. The label files (about 400 MB each) are not in git; copy one with its
 `.provenance.json` and its k-means model to reuse it.
 
 ### Variants and tags

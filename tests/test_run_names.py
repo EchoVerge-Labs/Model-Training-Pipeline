@@ -40,6 +40,12 @@ V = "configs/variants/"
         ("params-xlsr.yaml", ["gclora.yaml"], "r16", "xlsr300m-gclora-si-ta-200h-v2-r16"),
         ("params-wavlm.yaml", ["smoke-1h.yaml"], None, "wavlm-large-copt-si-ta-1h-v2-smoke"),
         ("params-wavlm.yaml", ["2000h.yaml"], None, "wavlm-large-copt-si-ta-2000h-u45000-v2"),
+        (
+            "params-xlsr.yaml",
+            ["2000h.yaml", "gumbel05.yaml"],
+            None,
+            "xlsr300m-copt-si-ta-2000h-u45000-v2-gumbel05",
+        ),
         ("params-xlsr.yaml", ["smoke-1h.yaml"], None, "xlsr300m-copt-si-ta-1h-v2-smoke"),
     ],
 )
