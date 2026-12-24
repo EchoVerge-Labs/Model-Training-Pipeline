@@ -543,6 +543,12 @@ and the scores go to `reports/<name>/checkpoint_selection.json` and to the run o
 If the proxy eval fails for any milestone, `make ckpt` stops without selecting (a failed
 milestone would otherwise just rank last); fix the slsb error it prints and run it again.
 
+**Near-ties.** With `checkpoint_selection.tie_break` set (as in `2000h.yaml`), milestones whose
+dev CER is within `margin` of the best are treated as level, since the probe itself varies by
+about 0.002. They are compared on the dev error of `tasks` (speaker ID and verification, mean);
+if that is also within `margin`, the latest one is kept. Without `tie_break` the lowest dev CER
+wins. The report lists the tied checkpoints and their errors.
+
 **Completion gate.** `make ckpt` and `make bench` refuse to run until the run's pre-training has
 **finished** (`reports/<name>/pretrain_metrics.json` with `completed: true`), so a half-trained
 checkpoint is never selected or scored. Override with `ALLOW_INCOMPLETE=1` (e.g. a smoke test);

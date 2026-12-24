@@ -150,6 +150,54 @@ def _evaluate(
     return -mean_value if higher_is_better else mean_value
 
 
+def tie_break_config(sel_cfg: dict) -> tuple[float, list[str]] | None:
+    """(margin, tasks) of checkpoint_selection.tie_break, or None when it is not set."""
+    cfg = sel_cfg.get("tie_break")
+    if not cfg:
+        return None
+    margin, tasks = float(cfg["margin"]), list(cfg["tasks"])
+    unknown = [task for task in tasks if task not in DEV_SCORE]
+    if margin < 0 or not tasks or unknown:
+        raise SystemExit(
+            f"ERROR: checkpoint_selection.tie_break needs a margin >= 0 and tasks from "
+            f"{sorted(DEV_SCORE)}; got margin={margin}, tasks={tasks}"
+        )
+    return margin, tasks
+
+
+def within(scores: dict[str, float], margin: float) -> list[str]:
+    """The names whose score (lower is better) is at most `margin` above the lowest."""
+    limit = min(scores.values()) + margin + 1e-9
+    return [name for name, score in scores.items() if score <= limit]
+
+
+def break_tie(tied: list[str], margin: float, tasks: list[str], evaluate) -> tuple[str, dict]:
+    """Choose between checkpoints whose proxy scores differ by no more than probe noise.
+
+    `evaluate(name, task)` is evaluate_checkpoint's score (lower is better, accuracy negated).
+    The lowest mean dev error over `tasks` wins (speaker ID: 1 - accuracy; verification: EER);
+    checkpoints within `margin` of it are still level, and the latest of them is kept.
+    Returns the winner and every task's error, for the report.
+    """
+    errors = {}
+    for name in tied:
+        errors[name] = {}
+        for task in tasks:
+            score = evaluate(name, task)
+            if score == float("inf"):
+                raise SystemExit(
+                    f"ERROR: the tie-break eval ({task}) failed for {name} -- not selecting a "
+                    "checkpoint. Fix the slsb errors above, then re-run `make ckpt`."
+                )
+            errors[name][task] = 1 + score if DEV_SCORE[task][1] else score
+        print(
+            f"  {name}: " + ", ".join(f"{t} dev error = {e:.4f}" for t, e in errors[name].items())
+        )
+    means = {name: sum(e.values()) / len(e) for name, e in errors.items()}
+    best = max(within(means, margin), key=lambda name: int(name.rsplit("-", 1)[1]))
+    return best, errors
+
+
 def main():
     parser = argparse.ArgumentParser()
     add_run_args(parser)
@@ -179,6 +227,8 @@ def main():
             f"ERROR: checkpoint_selection.proxy_task={proxy_task!r} has no dev score to rank on; "
             f"use one of {sorted(DEV_SCORE)} (emotion recognition records no dev score)."
         )
+
+    tie_break = tie_break_config(sel_cfg)
 
     checkpoints = find_milestone_checkpoints(cfg.output_dir, cfg.milestone_checkpoints)
     if not checkpoints:
@@ -226,6 +276,22 @@ def main():
             "`make ckpt`."
         )
     best_name = min(results, key=results.get)
+    tie_report = None
+    if tie_break:
+        margin, tasks = tie_break
+        tied = within(results, margin)
+        tie_report = {"margin": margin, "tasks": tasks, "tied": tied}
+        if len(tied) > 1:
+            print(f"\n{len(tied)} checkpoints within {margin} of the best: comparing {tasks}")
+            paths = {ckpt.name: ckpt for ckpt in checkpoints}
+            best_name, tie_report["dev_errors"] = break_tie(
+                tied,
+                margin,
+                tasks,
+                lambda name, task: evaluate_checkpoint(
+                    paths[name], task, proxy_seed, proxy_data, slsb
+                ),
+            )
     best_path = Path(cfg.output_dir) / best_name
     print(f"\nBest checkpoint: {best_name} (score: {results[best_name]:.4f})")
 
@@ -244,6 +310,8 @@ def main():
         "best_score": results[best_name],
         "all_scores": results,
     }
+    if tie_report:
+        report["tie_break"] = tie_report
     report_path = params.reports_dir / "checkpoint_selection.json"
     report_path.parent.mkdir(parents=True, exist_ok=True)
     with open(report_path, "w") as f:
