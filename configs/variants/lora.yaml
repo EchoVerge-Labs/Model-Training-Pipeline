@@ -1,5 +1,5 @@
 # PE-CoPT: LoRA on the query and value projections of every encoder layer, instead of full
-# continued pre-training (WavLM only so far; docs/lora.md). The encoder stays frozen, CNN
+# continued pre-training (WavLM and XLS-R / wav2vec 2.0; docs/lora.md). The encoder stays frozen, CNN
 # included. The values below are the defaults (pipeline.pecopt.config), spelt out so the
 # run's settings are visible here.
 pretrain:

@@ -187,7 +187,7 @@ def test_injection_refuses_what_it_cannot_do(monkeypatch):
             conv_kernel=(10,),
         )
     )
-    with pytest.raises(NotImplementedError, match="WavLM only"):
+    with pytest.raises(NotImplementedError, match="WavLM and XLS-R / wav2vec 2.0 only"):
         inject_into_model(hubert, config)
     model = WavLMModel(_tiny_wavlm_config())
     inject_into_model(model, config)
