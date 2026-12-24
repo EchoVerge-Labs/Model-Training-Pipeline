@@ -1,7 +1,16 @@
 # The 2000 h Sinhala+Tamil selection (data id si-ta-2000h, 1000 h per language), shared by
 # every model. Its clips are chosen outside this pipeline and imported with
 # `make import-selection`; `make select` cannot reproduce it.
-# The training length is not set here: the default 13,500 updates are only ~3 passes over
-# 2000 h, and a run that keeps them says so in its name (-u13500).
 select:
   target_hours: 2000.0
+pretrain:
+  # Twice the 200 h runs: ~5.4 real passes over 2000 h (~1,440 s of audio per update). At
+  # 200 h the loss was still falling when the learning rate began to decay (update 6,000);
+  # here the peak rate is held until 12,000.
+  max_updates: 27000
+  warmup_updates: 2000                 # the 7.4% share of the 200 h runs
+  milestone_checkpoints: [9000, 13500, 18000, 22500, 27000]
+  keep_last_n_checkpoints: 2           # 3.6 GB each for the large models
+checkpoint_selection:
+  # Three seeds: at 200 h the best milestones differed by less than one probe seed's noise.
+  proxy_seed: "0,1,2"

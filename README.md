@@ -421,8 +421,9 @@ make shard $D                                            # once per server, for 
 It writes nothing if a clip is not `tagged=yes`, comes from an excluded channel (`FORBID=`,
 default `aaivu`), is listed twice, has another size on disk, or shares a source with the dev
 clips, or if a language is more than 2% off its hours. `selection.json` records the sha256 of
-both CSVs. Pass the same `VARIANT` to every later stage, with the training length set: the
-default 13,500 updates are only about 3 passes over 2000 h.
+both CSVs. Pass the same `VARIANT` to every later stage: it also sets 27,000 updates (about 5.4
+passes), five milestones and a 3-seed ASR probe for `make ckpt`. The label files (about 400 MB
+each) are not in git; copy one with its `.provenance.json` and its k-means model to reuse it.
 
 ### Variants and tags
 
@@ -436,7 +437,7 @@ more with `VARIANT=` (comma-separated), and the run's name follows:
 | `gclora.yaml` | PE-CoPT with GC-LoRA on every W_o, CNN frozen (WavLM, XLS-R, wav2vec2; see [docs/gc-lora.md](docs/gc-lora.md)) | method slot |
 | `gclora-*.yaml` | GC-LoRA pilots, head-only reference, LoRA-Output control, CNN stem LoRA ablation, smoke | `…-u1500-v2-lr6e-5`, `…-v2-loraout`, `…-v2-stem`, … |
 | `adapter.yaml`, `lora.yaml` | other PE-CoPT methods (templates, not implemented yet) | method slot |
-| `2000h.yaml` | the shared 2000 h selection (see [New selections](#new-selections)) | `…-si-ta-2000h` |
+| `2000h.yaml` | the shared 2000 h selection, 27,000 updates (see [New selections](#new-selections)) | `…-si-ta-2000h-u27000` |
 | `smoke-1h.yaml` | 1 h selection, 68 updates, ER-only benchmark, the 200 h k-means; tag `smoke` | `…-si-ta-1h-v2-smoke` |
 
 ```bash
