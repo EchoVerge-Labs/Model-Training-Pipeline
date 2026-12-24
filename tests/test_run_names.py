@@ -39,13 +39,7 @@ V = "configs/variants/"
         ("params-mhubert147.yaml", ["adapter.yaml"], None, "mhubert147-adapter-si-ta-200h-v2"),
         ("params-xlsr.yaml", ["gclora.yaml"], "r16", "xlsr300m-gclora-si-ta-200h-v2-r16"),
         ("params-wavlm.yaml", ["smoke-1h.yaml"], None, "wavlm-large-copt-si-ta-1h-v2-smoke"),
-        ("params-wavlm.yaml", ["2000h.yaml"], None, "wavlm-large-copt-si-ta-2000h-u27000-v2"),
-        (
-            "params-wavlm.yaml",
-            ["2000h.yaml", "2000h-wavlm.yaml"],
-            None,
-            "wavlm-large-copt-si-ta-2000h-u45000-v2",
-        ),
+        ("params-wavlm.yaml", ["2000h.yaml"], None, "wavlm-large-copt-si-ta-2000h-u45000-v2"),
         ("params-xlsr.yaml", ["smoke-1h.yaml"], None, "xlsr300m-copt-si-ta-1h-v2-smoke"),
     ],
 )
@@ -397,16 +391,11 @@ def test_every_model_shares_the_2000h_selection():
     assert {p.data_id for p in params} == {"si-ta-2000h"}
     assert {p.select.manifest_dir for p in params} == {"data/manifests/si-ta-2000h"}
     assert {p.shard.output_dir for p in params} == {"data/shars/si-ta-2000h"}
-
-
-def test_wavlms_longer_schedule_keeps_the_shared_data_and_labels():
-    shared, longer = (
-        Params.from_yaml("params-wavlm.yaml", [V + v for v in variants])
-        for variants in (["2000h.yaml"], ["2000h.yaml", "2000h-wavlm.yaml"])
-    )
-    assert longer.shard.output_dir == shared.shard.output_dir
-    assert longer.cluster.kmeans_output == shared.cluster.kmeans_output
-    assert longer.pretrain.labels_path == shared.pretrain.labels_path
+    # one length and one set of checkpoints, so the models are compared at the same updates
+    assert {p.pretrain.max_updates for p in params} == {45000}
+    assert {p.pretrain.warmup_updates for p in params} == {3300}
+    milestones = {tuple(p.pretrain.milestone_checkpoints) for p in params}
+    assert milestones == {tuple(range(4500, 45001, 4500))}
 
 
 @pytest.mark.parametrize("model", ["mhubert147", "hubert", "wavlm"])

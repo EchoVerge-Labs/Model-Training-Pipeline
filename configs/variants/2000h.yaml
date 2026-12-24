@@ -4,15 +4,13 @@
 select:
   target_hours: 2000.0
 pretrain:
-  # Twice the 200 h runs: ~5.4 real passes over 2000 h (~1,440 s of audio per update). At
-  # 200 h the loss was still falling when the learning rate began to decay (update 6,000);
-  # here the peak rate is held until 12,000.
-  max_updates: 27000
-  warmup_updates: 2000                 # the 7.4% share of the 200 h runs
-  # Every 3,000 updates while the weights still move, then the last. The share of the summed
-  # learning rate spent by each: 35, 56, 77, 91, 97, 100%. Checkpoints between 18,000 and
-  # 27,000 are nearly the same model, so scoring them would only compare probe noise.
-  milestone_checkpoints: [6000, 9000, 12000, 15000, 18000, 27000]
+  # The same length and checkpoints for every model, so they stay comparable: ~9 real passes
+  # over 2000 h (~1,440 s of audio per update). The peak rate is held until ~20,000.
+  max_updates: 45000
+  warmup_updates: 3300                 # the 7.4% share of the 200 h runs
+  # Every 4,500 updates, as in the 200 h runs, so the first three line up with theirs. The
+  # share of the summed learning rate spent by each: 12, 31, 50, 69, 86, 94, 97, 99, 100, 100%.
+  milestone_checkpoints: [4500, 9000, 13500, 18000, 22500, 27000, 31500, 36000, 40500, 45000]
   keep_last_n_checkpoints: 2           # 3.6 GB each for the large models
 checkpoint_selection:
   # Three seeds: at 200 h the best milestones differed by less than one probe seed's noise.
