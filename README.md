@@ -429,6 +429,13 @@ for `make ckpt`. For `xlsr` add `gumbel05.yaml`
 stays at 0.5 as in its 200 h runs. The label files (about 400 MB each) are not in git; copy one with its
 `.provenance.json` and its k-means model to reuse it.
 
+`train.jsonl` (176 MB) is over GitHub's file limit too, so git holds `train.jsonl.gz`. On another
+server, unpack it before `make shard` or `make train`; it needs no import and no CSVs:
+
+```bash
+gzip -dk data/manifests/si-ta-2000h/train.jsonl.gz
+```
+
 ### Variants and tags
 
 A **variant** is an overlay in `configs/variants/` holding only what it changes; pass one or
