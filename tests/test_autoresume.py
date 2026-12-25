@@ -29,11 +29,11 @@ train:
 	@mkdir -p reports/wavlm-test-v2
 	@if [ -e logs/unfinished ]; then done=false; else done=true; fi; \\
 	  echo "{\\"completed\\": $$done}" > reports/wavlm-test-v2/pretrain_metrics.json
-ckpt bench report:
+ckpt bench report score-ckpt:
 	@echo "$@ $(MODEL) $(VARIANT) $(CODE) $$(cat ../SLSB-benchmark/name)" >> logs/stages
 	@if [ -e logs/hang-$@ ]; then sleep 60; fi
 	@if [ -e logs/broken-$@ ]; then exit 1; fi
-.PHONY: ckpt bench report
+.PHONY: ckpt bench report score-ckpt
 """
 
 
@@ -230,11 +230,11 @@ def stages(*names):
 
 
 def test_then_runs_the_later_stages_in_order(repo):
-    repo.env["THEN"] = " ckpt  bench report"
+    repo.env["THEN"] = " ckpt  bench report score-ckpt"
     repo.auto("start", RUN)
     wait_for(lambda: "Everything finished" in repo.log)
     wait_for(lambda: not repo.registered)
-    assert repo.stages == stages("ckpt", "bench", "report")
+    assert repo.stages == stages("ckpt", "bench", "report", "score-ckpt")
     assert len(repo.attempts) == 1
 
 

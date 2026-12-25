@@ -585,6 +585,22 @@ about 0.002. They are compared on the dev error of `tasks` (speaker ID and verif
 if that is also within `margin`, the latest one is kept. Without `tie_break` the lowest dev CER
 wins. The report lists the tied checkpoints and their errors.
 
+**Speaker scores of every checkpoint (optional).** `make ckpt` probes the speaker tasks only for
+near-ties. To see how speaker information changes over the whole training, run this after it:
+
+```bash
+make score-ckpt $M               # speaker ID and verification, every milestone
+make score-ckpt $M TASKS=sid     # speaker ID only
+```
+
+It uses the same probes, seeds and dev scores as `make ckpt` and **does not change the selected
+checkpoint**. The scores go to `reports/<name>/checkpoint_scores.csv` (one row per checkpoint and
+task: mean, s.d. and each seed) and to the run on DagsHub as `checkpoint_scores/*` curves over
+updates (`NO_LOG=1` skips DagsHub). An interrupted run is completed by the same command;
+`FORCE=1` scores everything again. With 10 milestones and 3 seeds, expect about 9 h for WavLM
+Large and 5 h for XLS-R. To run it by itself after everything else, end `make start`'s stages with
+it: `THEN="ckpt bench report score-ckpt"`.
+
 **Completion gate.** `make ckpt` and `make bench` refuse to run until the run's pre-training has
 **finished** (`reports/<name>/pretrain_metrics.json` with `completed: true`), so a half-trained
 checkpoint is never selected or scored. Override with `ALLOW_INCOMPLETE=1` (e.g. a smoke test);
@@ -632,7 +648,7 @@ params file), one run per training run, named `<name>`:
   run, and `checkpoint_selection/<checkpoint>` (each milestone's dev score) from `make ckpt`;
 - files: `params.yaml` (the merged config), `pretrain_curves.csv`, `pretrain_metrics.json`,
   `pretrain_language_curves.csv` (homog), `kmeans_stats.json` (HuBERT family), and
-  `checkpoint_selection.json` from `make ckpt`.
+  `checkpoint_selection.json` from `make ckpt`, `checkpoint_scores.csv` from `make score-ckpt`.
 
 A resumed run continues the same MLflow run (its id is in `models/<name>/mlflow_run_id.txt`). A
 run ends **FINISHED** only when it reached `max_updates`; stopped early (stall / collapse
@@ -723,7 +739,7 @@ src/pipeline/
   pecopt/                   full_copt (default), GC-LoRA (gc_lora.py; gc_lora_wav2vec2.py for XLS-R), adapter / LoRA templates
   data/                     snapshot_catalog / drive_index / select / import_selection / materialise / shard
   labels/                   fit_kmeans / assign_cluster_labels / layer_features (k-means targets)
-  eval/                     select_checkpoint / benchmark (+ slsb.py) / report / layer_drift
+  eval/                     select_checkpoint / score_checkpoints / benchmark (+ slsb.py) / report / layer_drift
 scripts/
   launch_pretrain.sh        torchrun wrapper (single- and multi-node)
   phase0_throughput.py      throughput / memory probe

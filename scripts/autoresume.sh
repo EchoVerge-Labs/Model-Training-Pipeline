@@ -69,8 +69,8 @@ start() {
     local run=$1 other stage dirty commit code
     for stage in $THEN; do
         case $stage in
-            ckpt | bench | report) ;;
-            *) die "THEN= takes ckpt, bench and report, not '$stage'" ;;
+            ckpt | bench | report | score-ckpt) ;;
+            *) die "THEN= takes ckpt, bench, report and score-ckpt, not '$stage'" ;;
         esac
     done
     running "$run" && die "tmux session $run already exists: tmux attach -t $run"
