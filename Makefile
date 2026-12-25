@@ -1,4 +1,4 @@
-.PHONY: setup lint test check-slsb phase0 snapshot index select import-selection pull shard fit-kmeans labels train start stop status ckpt bench report name run-name all clean help
+.PHONY: setup lint test check-slsb phase0 snapshot index select import-selection pull shard fit-kmeans labels train start stop status ckpt score-ckpt bench report name run-name all clean help
 
 # Load local credentials/config for recipes. Values already supplied by the
 # shell win over .env (make's own include would otherwise overwrite them, e.g.
@@ -13,7 +13,7 @@ export $(ENV_VARS)
 PYTHON ?= $(if $(wildcard $(CURDIR)/.venv/bin/python),$(CURDIR)/.venv/bin/python,python3)
 export PYTHONPATH := $(CURDIR)/src$(if $(PYTHONPATH),:$(PYTHONPATH))
 
-# Model-specific targets (name, phase0, fit-kmeans, labels, train, start, ckpt, bench, report, all)
+# Model-specific targets (name, phase0, fit-kmeans, labels, train, start, ckpt, score-ckpt, bench, report, all)
 # need MODEL=mhubert147|hubert|wavlm|xlsr|wav2vec2, e.g. `make train MODEL=wavlm`. There is
 # deliberately no default: a forgotten MODEL= would otherwise train the wrong model for days.
 MODEL ?=
@@ -153,6 +153,12 @@ ckpt:  ## select the best checkpoint via proxy eval -> models/<run>/selected/
 	$(REQUIRE_RUN)
 	@mkdir -p logs/$(RUN)
 	bash -o pipefail -c '$(PYTHON) -m pipeline.eval.select_checkpoint --config $(CONFIG) $(RUN_ARGS) $(INCOMPLETE_ARG) 2>&1 | tee -a logs/$(RUN)/ckpt.log'
+
+score-ckpt:  ## optional: speaker dev scores of EVERY milestone -> reports/<run>/checkpoint_scores.csv (TASKS=sid,asv; FORCE=1 rescores; NO_LOG=1); does not change the selection
+	$(REQUIRE_MODEL)
+	$(REQUIRE_RUN)
+	@mkdir -p logs/$(RUN)
+	bash -o pipefail -c '$(PYTHON) -m pipeline.eval.score_checkpoints --config $(CONFIG) $(RUN_ARGS) $(INCOMPLETE_ARG) $(if $(TASKS),--tasks=$(TASKS)) $(if $(FORCE),--force) $(if $(NO_LOG),--no-log) 2>&1 | tee -a logs/$(RUN)/score-ckpt.log'
 
 bench:  ## SLSB benchmark -> reports/<run>/bench/ + one leaderboard row; FROZEN=1 for <model>-frozen, UPSTREAM= NAME= for any other
 	$(REQUIRE_MODEL)
