@@ -134,10 +134,10 @@ train:  ## continued pre-training of MODEL -> models/<run>/, reports/<run>/ (HuB
 	@mkdir -p logs/$(RUN)
 	bash -o pipefail -c 'bash scripts/launch_pretrain.sh --config $(CONFIG) $(RUN_ARGS) 2>&1 | tee -a logs/$(RUN)/train.log'
 
-start:  ## `make train` in tmux, restarted by itself after a power cut, a reboot or a crash
+start:  ## `make train` in tmux, restarted by itself after a power cut, a reboot or a crash; THEN="ckpt bench report" runs those after it
 	$(REQUIRE_MODEL)
 	$(REQUIRE_RUN)
-	@MODEL='$(MODEL)' VARIANT='$(VARIANT)' TAG='$(TAG)' bash scripts/autoresume.sh start $(RUN)
+	@MODEL='$(MODEL)' VARIANT='$(VARIANT)' TAG='$(TAG)' THEN='$(THEN)' bash scripts/autoresume.sh start $(RUN)
 
 stop:  ## stop the run started with `make start`, for good (the same `make start` continues it)
 	@bash scripts/autoresume.sh stop

@@ -511,9 +511,12 @@ your crontab (once; other lines are kept; no sudo). Then:
   and up to 30 minutes for the network (DagsHub), and training resumes from the newest checkpoint.
 - **Crash:** it tries again after a minute, and gives up after 3 failures in a row without a new
   checkpoint. The next reboot tries again.
+- **The later stages too:** `make start $M THEN="ckpt bench report"` also selects the checkpoint,
+  benchmarks it and writes the results table once training has finished. After a power cut it goes
+  on with the stage it was in. They do not run if training stops before its last update.
 - **Same code:** the run trains from its own checkout of the commit it was started from
   (`runs/code-<commit>/`), so you can commit, switch branches or leave edits unfinished meanwhile.
-- **It ends** when training finishes, when the health checks stop it, or with `make stop` or Ctrl-C
+- **It ends** when training and the `THEN=` stages finish, when the health checks stop it, or with `make stop` or Ctrl-C
   in its window. Continue a stopped run with the same `make start`.
 
 `make start` refuses uncommitted code and a second run on the same GPU. What happened is in

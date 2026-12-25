@@ -26,6 +26,14 @@ train:
 	  mkdir -p models/wavlm-test-v2/checkpoint-$$(( (n + 1) * 500 ))
 	@if [ -e logs/hang ]; then sleep 60; fi
 	@if [ -e logs/crash ] && [ $$(wc -l < logs/attempts) = 1 ]; then exit 1; fi
+	@mkdir -p reports/wavlm-test-v2
+	@if [ -e logs/unfinished ]; then done=false; else done=true; fi; \\
+	  echo "{\\"completed\\": $$done}" > reports/wavlm-test-v2/pretrain_metrics.json
+ckpt bench report:
+	@echo "$@ $(MODEL) $(VARIANT) $(CODE) $$(cat ../SLSB-benchmark/name)" >> logs/stages
+	@if [ -e logs/hang-$@ ]; then sleep 60; fi
+	@if [ -e logs/broken-$@ ]; then exit 1; fi
+.PHONY: ckpt bench report
 """
 
 
@@ -59,6 +67,12 @@ class Repo:
         return path.read_text().splitlines() if path.exists() else []
 
     @property
+    def stages(self) -> list[str]:
+        """The stages run after training: each with its arguments, code and the slsb it finds."""
+        path = self.logs / "stages"
+        return path.read_text().splitlines() if path.exists() else []
+
+    @property
     def log(self) -> str:
         path = self.logs / RUN / "autoresume.log"
         return path.read_text() if path.exists() else ""
@@ -77,6 +91,8 @@ def repo(tmp_path):
     for folder in ("scripts", ".venv/bin", "data", "models", "logs", "reports"):
         (root / folder).mkdir(parents=True)
     fake.mkdir()
+    (tmp_path / "SLSB-benchmark").mkdir()
+    (tmp_path / "SLSB-benchmark" / "name").write_text("slsb\n")
     shutil.copy(SCRIPT, root / "scripts")
     (root / "Makefile").write_text(MAKEFILE)
     (root / "reports" / "tracked.md").write_text("x\n")
@@ -207,3 +223,55 @@ def test_start_refuses_uncommitted_code_and_a_second_run(repo):
     repo.auto("start", RUN)
     assert "is registered on this GPU" in repo.auto("start", "other-v2", check=False).stderr
     assert "already exists" in repo.auto("start", RUN, check=False).stderr
+
+
+def stages(*names):
+    return [f"{name} wavlm a.yaml,b.yaml first slsb" for name in names]
+
+
+def test_then_runs_the_later_stages_in_order(repo):
+    repo.env["THEN"] = " ckpt  bench report"
+    repo.auto("start", RUN)
+    wait_for(lambda: "Everything finished" in repo.log)
+    wait_for(lambda: not repo.registered)
+    assert repo.stages == stages("ckpt", "bench", "report")
+    assert len(repo.attempts) == 1
+
+
+def test_a_power_cut_during_the_benchmark_repeats_only_the_benchmark(repo):
+    repo.env["THEN"] = "ckpt bench report"
+    hang = repo.logs / "hang-bench"
+    hang.touch()
+    repo.auto("start", RUN)
+    wait_for(lambda: len(repo.stages) == 2)
+    repo.power_cut()
+    hang.unlink()
+    del repo.env["THEN"]  # a boot knows it from the registration only
+    repo.boot()
+    wait_for(lambda: "Everything finished" in repo.log)
+    assert repo.stages == stages("ckpt", "bench", "bench", "report")
+    assert len(repo.attempts) == 1
+
+
+def test_a_failing_later_stage_is_retried_then_given_up(repo):
+    repo.env["THEN"] = "ckpt bench"
+    (repo.logs / "broken-ckpt").touch()
+    repo.auto("start", RUN)
+    wait_for(lambda: "Giving up" in repo.log)
+    assert repo.stages == stages("ckpt") * 3 and repo.registered
+    assert len(repo.attempts) == 1
+
+
+def test_unfinished_training_is_not_benchmarked(repo):
+    repo.env["THEN"] = "ckpt bench"
+    (repo.logs / "unfinished").touch()
+    repo.auto("start", RUN)
+    wait_for(lambda: "not running: ckpt bench" in repo.log)
+    wait_for(lambda: not repo.registered)
+    assert repo.stages == []
+
+
+def test_then_takes_only_the_later_stages(repo):
+    repo.env["THEN"] = "ckpt clean"
+    assert "not 'clean'" in repo.auto("start", RUN, check=False).stderr
+    assert not repo.registered
