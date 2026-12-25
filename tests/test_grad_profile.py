@@ -279,6 +279,27 @@ def test_gradients_reach_every_one_of_the_24_layers(tmp_path, device):
     assert stats["valid_frames"] < 2 * int(obj.model._get_feat_extract_output_lengths(8000))
 
 
+def test_ffn_matrices_can_be_profiled_without_changing_attention_gradients(tmp_path):
+    obj, qv = _objective(tmp_path, "cpu")
+    both = ["q_proj", "v_proj", "intermediate_dense", "output_dense"]
+    targets = attention_projection_targets(obj.model, obj.backbone, both)
+    assert len(targets) == 4 * LAYERS
+    assert {t.name.split(".")[-3] for t in targets} == {"attention", "feed_forward"}
+    grads = {}
+    for name, ts in (("qv", qv), ("both", targets)):
+        only_targets_require_grad(obj.model, ts)
+        torch.manual_seed(0)
+        np.random.seed(0)
+        loss, _ = obj.loss(_batches(1, 0)[0])
+        loss.backward()
+        projections = ["q_proj", "v_proj"] if name == "qv" else both
+        grads[name] = scoring.collect(ts, LAYERS, projections)
+        obj.model.zero_grad(set_to_none=True)
+    assert (grads["both"].status == scoring.OK).all()
+    # a weight's gradient does not depend on which other weights want theirs
+    np.testing.assert_array_equal(grads["both"].sumsq[:, :2], grads["qv"].sumsq)
+
+
 def test_refuses_a_checkpoint_without_the_ssl_head(tmp_path):
     base = _tiny_base(tmp_path)
     encoder_only = tmp_path / "encoder-only"

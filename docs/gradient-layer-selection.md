@@ -41,8 +41,8 @@ For each calibration batch of one language:
 6. **Clear** the gradients (`zero_grad(set_to_none=True)`). Before the next forward, the
    profiler checks that no gradient is left over.
 
-Only the analysed matrices have `requires_grad`. The CNN, the FFNs, the layer norms, the
-biases and the SSL head are frozen. This saves memory and changes no analysed gradient.
+Only the analysed matrices have `requires_grad`. The CNN, the layer norms, the biases, the
+SSL head and any matrix not in `targets` (by default the FFNs) are frozen. This saves memory and changes no analysed gradient.
 
 ### Scores
 
@@ -120,6 +120,7 @@ source .venv/bin/activate
 make grad-profile                                    # both languages + combined, configs/grad-profile/xlsr.yaml
 make grad-profile LANGUAGE=sinhala                   # Sinhala only (or LANGUAGE=tamil)
 make grad-profile GRAD_ARGS="--targets out_proj"     # GC-LoRA's matrix instead of q,v
+make grad-profile GRAD_ARGS="--targets q_proj,k_proj,v_proj,out_proj,intermediate_dense,output_dense"  # + the FFN
 make grad-profile GRAD_ARGS="--num-batches 128 --seed 1 --device cuda:0 --precision fp32"
 make grad-select DIR=reports/grad-profile/<name> K=6,10              # new K, no new gradients
 make grad-select DIR=reports/grad-profile/<name> METRIC=taylor TARGETS=v_proj
@@ -152,7 +153,7 @@ with `--shar-dir`. The dataset's cut hashes, clips and hours by language are rec
 | `num_batches` | 64 | per language |
 | `batch_seconds` | 200 | padded audio per batch (one CoPT micro-batch) |
 | `seed` | 0 | data order, masks, negatives, Gumbel noise |
-| `targets` | `pretrain.pecopt.lora_target_modules` = `[q_proj, v_proj]` | any of `q_proj k_proj v_proj out_proj` |
+| `targets` | `pretrain.pecopt.lora_target_modules` = `[q_proj, v_proj]` | any of `q_proj k_proj v_proj out_proj` (attention) and `intermediate_dense output_dense` (the FFN's fc1, fc2; name tokens `f1`, `f2`) |
 | `metrics` | `[rms, taylor]` | the first one ranks |
 | `top_k` | `[4, 8, 12]` | selections to export |
 | `dropout` | `off` | `off` or `params` (LayerDrop is always 0) |

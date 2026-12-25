@@ -29,7 +29,14 @@ from dataclasses import dataclass, field
 import numpy as np
 import torch
 
-PROJECTIONS = ("q_proj", "k_proj", "v_proj", "out_proj")
+# The weight matrices a profile can analyse, by their nn.Linear name in an encoder layer:
+# the four attention projections (layer.attention) and the feed-forward block's two
+# (layer.feed_forward: intermediate_dense = fc1, output_dense = fc2). The default and the
+# LoRA question are about attention; the FFN pair is there so a profile can also score
+# the feed-forward block and whole layers (e.g. to compare with full-CoPT weight changes).
+ATTENTION_PROJECTIONS = ("q_proj", "k_proj", "v_proj", "out_proj")
+FFN_PROJECTIONS = ("intermediate_dense", "output_dense")
+PROJECTIONS = ATTENTION_PROJECTIONS + FFN_PROJECTIONS
 METRICS = ("rms", "taylor")
 # Status of one (layer, projection) gradient in one batch.
 OK, ZERO, NONFINITE, MISSING = "ok", "zero", "nonfinite", "missing"
@@ -40,7 +47,7 @@ class Target:
     """One analysed weight matrix."""
 
     layer: int  # zero-based index into encoder.layers
-    projection: str  # q_proj / k_proj / v_proj / out_proj
+    projection: str  # one of PROJECTIONS
     name: str  # its name in model.named_parameters()
     param: torch.nn.Parameter = field(repr=False, compare=False)
 

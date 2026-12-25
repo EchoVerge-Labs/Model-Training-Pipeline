@@ -1,8 +1,8 @@
 """Layer-wise gradient sensitivity profiling of a pre-trained speech encoder (no training).
 
 For every calibration batch of one language: seed, forward with the model's own SSL
-objective, backward once, read the gradients of the chosen attention projections of every
-encoder layer (pipeline.gradprofile.scoring.collect), clear them. No optimizer exists, so
+objective, backward once, read the gradients of the chosen weight matrices of every encoder
+layer (attention projections, optionally the FFN's two) (pipeline.gradprofile.scoring.collect), clear them. No optimizer exists, so
 nothing is stepped, clipped or scheduled; the weights are hashed before and after and the
 run fails if a single bit changed. Sinhala and Tamil are profiled separately, each from
 language-homogeneous batches of the existing shard loader.
