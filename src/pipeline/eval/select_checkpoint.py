@@ -69,6 +69,18 @@ def find_slsb(expected_version: str) -> list[str]:
     return slsb
 
 
+def require_loadable_adapters(checkpoints: list[Path], slsb: list[str]) -> None:
+    """Stop unless every PE-CoPT checkpoint has its adapters and this slsb can load them."""
+    version = slsb_version(slsb)
+    try:
+        for ckpt in checkpoints:
+            if not (ckpt / PECOPT_FILE).is_file():
+                raise SlsbNotFound(f"{ckpt} is a PE-CoPT run's checkpoint without {PECOPT_FILE}")
+            require_pe_capable(ckpt, version)
+    except SlsbNotFound as e:
+        raise SystemExit(f"ERROR: {e}") from e
+
+
 def evaluate_checkpoint(
     ckpt_path: Path,
     task: str,
@@ -83,6 +95,23 @@ def evaluate_checkpoint(
     {task: score} dict. See pipeline.eval.benchmark for the same convention
     used by the dvc.yaml `benchmark` stage.
     """
+    by_seed = dev_scores(ckpt_path, task, seed, data_dir, slsb)
+    if not by_seed:
+        return float("inf")
+    mean_value = sum(value for _, value in by_seed) / len(by_seed)
+    # lower is better throughout: a higher-is-better score (accuracy) is negated
+    return -mean_value if DEV_SCORE[task][1] else mean_value
+
+
+def dev_scores(
+    ckpt_path: Path,
+    task: str,
+    seed: int | str,
+    data_dir: str | None = None,
+    slsb: list[str] | None = None,
+) -> list[tuple[int | None, float]]:
+    """Every (seed, dev score) of one slsb evaluation, one per language and seed, as slsb
+    records them (accuracy not negated); empty if the evaluation failed."""
     # slsb's output is only needed to read the score: a private directory per call (so
     # concurrent selections never collide) that is removed afterwards.
     with tempfile.TemporaryDirectory(prefix=f"ckpt_eval_{ckpt_path.name}_") as tmp:
@@ -90,8 +119,13 @@ def evaluate_checkpoint(
 
 
 def _evaluate(
-    ckpt_path: Path, task: str, seed: int, data_dir: str | None, out_dir: Path, slsb: list[str]
-) -> float:
+    ckpt_path: Path,
+    task: str,
+    seed: int | str,
+    data_dir: str | None,
+    out_dir: Path,
+    slsb: list[str],
+) -> list[tuple[int | None, float]]:
     upstream = str(ckpt_path)
     cmd = [
         *slsb,
@@ -116,13 +150,13 @@ def _evaluate(
         print(f"WARNING ({ckpt_path.name}, slsb): {line.strip()}")
     if result.returncode != 0:
         print(f"WARNING: Eval failed for {ckpt_path.name}:\n{result.stderr[-2000:]}")
-        return float("inf")
+        return []
 
     safe_upstream = upstream.replace("/", "__")
     results_path = out_dir / f"results_{safe_upstream}.json"
     if not results_path.exists():
         print(f"WARNING: expected results file not found: {results_path}")
-        return float("inf")
+        return []
 
     with open(results_path) as f:
         summary = json.load(f)
@@ -134,20 +168,16 @@ def _evaluate(
     ok_entries = [r for r in summary.get("results", []) if r.get("status") == "ok"]
     if not ok_entries:
         print(f"WARNING: no successful runs for {ckpt_path.name} (task={task})")
-        return float("inf")
+        return []
 
     if task not in DEV_SCORE:
         print(f"WARNING: no dev score known for proxy task '{task}'")
-        return float("inf")
-    key, higher_is_better = DEV_SCORE[task]
-    values = [e["details"][key] for e in ok_entries if key in e.get("details", {})]
+        return []
+    key = DEV_SCORE[task][0]
+    values = [(e.get("seed"), e["details"][key]) for e in ok_entries if key in e.get("details", {})]
     if not values:
         print(f"WARNING: no dev score ({key}) in the results for {ckpt_path.name} (task={task})")
-        return float("inf")
-
-    mean_value = sum(values) / len(values)
-    # lower is better throughout: a higher-is-better score (accuracy) is negated
-    return -mean_value if higher_is_better else mean_value
+    return values
 
 
 def tie_break_config(sel_cfg: dict) -> tuple[float, list[str]] | None:
@@ -249,16 +279,7 @@ def main():
 
     slsb = find_slsb(str(raw.get("benchmark", {}).get("slsb_version")))
     if cfg.pecopt.is_parameter_efficient:
-        version = slsb_version(slsb)
-        try:
-            for ckpt in checkpoints:
-                if not (ckpt / PECOPT_FILE).is_file():
-                    raise SlsbNotFound(
-                        f"{ckpt} is a PE-CoPT run's checkpoint without {PECOPT_FILE}"
-                    )
-                require_pe_capable(ckpt, version)
-        except SlsbNotFound as e:
-            raise SystemExit(f"ERROR: {e}") from e
+        require_loadable_adapters(checkpoints, slsb)
     print(f"Evaluating {len(checkpoints)} checkpoints on proxy task: {proxy_task}")
     results = {}
     for ckpt in checkpoints:
