@@ -5,6 +5,10 @@
 /data/labels/*/
 # ~400 MB each, over GitHub's 100 MB file limit; their provenance records are committed
 /data/labels/*-si-ta-2000h.jsonl.gz
+# half-written labels (`make labels` renames them when complete)
+/data/labels/*.tmp
+# 176 MB, over GitHub's limit too; train.jsonl.gz is committed instead
+/data/manifests/si-ta-2000h/train.jsonl
 /data/catalog/*.csv
 /data/catalog/*.json
 !/data/**/.gitkeep
