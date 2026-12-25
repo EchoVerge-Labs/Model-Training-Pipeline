@@ -1,0 +1,348 @@
+{
+  "name": "xlsr300m-base-qkvof1f2-si-ta-64x200s-seed1",
+  "created": "2026-12-25T18:43:11Z",
+  "elapsed_seconds": 403.2,
+  "code": {
+    "commit": "e54ec1166cd2c6d88814851b0a3d805a9adc18f9",
+    "dirty": true,
+    "changed": [
+      "scripts/ffn_gradient_profiles.py"
+    ]
+  },
+  "config": {
+    "params": "params-xlsr.yaml",
+    "variants": [],
+    "tag": null,
+    "checkpoint": null,
+    "shar_dir": "data/shars_xlsr",
+    "languages": [
+      "sinhala",
+      "tamil"
+    ],
+    "num_batches": 64,
+    "batch_seconds": 200.0,
+    "num_workers": 2,
+    "seed": 1,
+    "targets": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "out_proj",
+      "intermediate_dense",
+      "output_dense"
+    ],
+    "metrics": [
+      "rms",
+      "taylor"
+    ],
+    "top_k": [
+      4,
+      8,
+      12
+    ],
+    "dropout": "off",
+    "gumbel_temperature": null,
+    "device": "cuda",
+    "precision": null,
+    "deterministic": true,
+    "max_skipped_fraction": 0.1,
+    "name": null,
+    "output_dir": null,
+    "mode": "both"
+  },
+  "resolved": {
+    "checkpoint": "facebook/wav2vec2-xls-r-300m",
+    "base_model": "facebook/wav2vec2-xls-r-300m",
+    "shar_dir": "data/shars_xlsr",
+    "precision": "bf16",
+    "device": "cuda:0",
+    "run_config": "xlsr300m-copt-si-ta-200h-v2"
+  },
+  "model": {
+    "key": "xlsr",
+    "family": "contrastive",
+    "num_layers": 24,
+    "hidden_size": 1024,
+    "analysed_weights_per_layer": 12582912
+  },
+  "objective": {
+    "family": "contrastive",
+    "mask_time_prob": 0.65,
+    "mask_time_length": 10,
+    "num_negatives": 100,
+    "diversity_loss_weight": 0.1,
+    "contrastive_logits_temperature": 0.1,
+    "gumbel_temperature": 1.0,
+    "regularization": {
+      "layerdrop": 0.0,
+      "hidden_dropout": 0.0,
+      "attention_dropout": 0.0,
+      "activation_dropout": 0.0,
+      "feat_proj_dropout": 0.0,
+      "feat_quantizer_dropout": 0.0
+    },
+    "normalize_waveform": true,
+    "autocast": "bfloat16"
+  },
+  "ssl_head_check": {
+    "missing_keys": [],
+    "unexpected_keys": [],
+    "head_tensors": [
+      "wav2vec2.masked_spec_embed",
+      "quantizer.codevectors",
+      "quantizer.weight_proj.weight",
+      "quantizer.weight_proj.bias",
+      "project_hid.weight",
+      "project_hid.bias",
+      "project_q.weight",
+      "project_q.bias"
+    ],
+    "head_matches_checkpoint_file": true
+  },
+  "data": {
+    "shar_dir": "data/shars_xlsr",
+    "shards": 37,
+    "cuts_sha256": "304715a60d1a19977c0de269ebe2503b4fc5753ab5a0c9b763ab80b92235ee6f",
+    "clips_by_language": {
+      "tamil": 17598,
+      "sinhala": 18884
+    },
+    "hours_by_language": {
+      "tamil": 98.912,
+      "sinhala": 94.352
+    },
+    "provenance": null
+  },
+  "processed": {
+    "sinhala": {
+      "batches_requested": 64,
+      "batches_processed": 64,
+      "batches_used": 64,
+      "skipped": {},
+      "zero_gradients": 0,
+      "utterances": 625,
+      "audio_hours": 3.1728,
+      "valid_frames": 570752,
+      "masked_frames": 279362,
+      "mean_loss_per_masked_frame": 2.344186931848526,
+      "mean_contrastive_loss_per_masked_frame": 2.26946122944355,
+      "mean_diversity_loss_per_masked_frame": 0.7472569765523076,
+      "mean_codebook_perplexity": 161.7555434703827
+    },
+    "tamil": {
+      "batches_requested": 64,
+      "batches_processed": 64,
+      "batches_used": 64,
+      "skipped": {},
+      "zero_gradients": 0,
+      "utterances": 565,
+      "audio_hours": 3.2377,
+      "valid_frames": 582461,
+      "masked_frames": 285883,
+      "mean_loss_per_masked_frame": 2.306617669761181,
+      "mean_contrastive_loss_per_masked_frame": 2.231286646798253,
+      "mean_diversity_loss_per_masked_frame": 0.7533102137967944,
+      "mean_codebook_perplexity": 157.8814673423767
+    }
+  },
+  "weights_unchanged": true,
+  "weights_sha256": "1e5c8833aa3a5f5436da73db2e608c97266544cecd6b6d8494fdb2ddbeb852c9",
+  "module_names": {
+    "0": {
+      "q_proj": "wav2vec2.encoder.layers.0.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.0.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.0.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.0.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.0.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.0.feed_forward.output_dense"
+    },
+    "1": {
+      "q_proj": "wav2vec2.encoder.layers.1.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.1.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.1.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.1.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.1.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.1.feed_forward.output_dense"
+    },
+    "2": {
+      "q_proj": "wav2vec2.encoder.layers.2.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.2.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.2.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.2.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.2.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.2.feed_forward.output_dense"
+    },
+    "3": {
+      "q_proj": "wav2vec2.encoder.layers.3.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.3.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.3.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.3.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.3.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.3.feed_forward.output_dense"
+    },
+    "4": {
+      "q_proj": "wav2vec2.encoder.layers.4.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.4.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.4.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.4.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.4.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.4.feed_forward.output_dense"
+    },
+    "5": {
+      "q_proj": "wav2vec2.encoder.layers.5.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.5.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.5.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.5.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.5.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.5.feed_forward.output_dense"
+    },
+    "6": {
+      "q_proj": "wav2vec2.encoder.layers.6.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.6.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.6.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.6.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.6.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.6.feed_forward.output_dense"
+    },
+    "7": {
+      "q_proj": "wav2vec2.encoder.layers.7.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.7.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.7.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.7.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.7.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.7.feed_forward.output_dense"
+    },
+    "8": {
+      "q_proj": "wav2vec2.encoder.layers.8.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.8.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.8.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.8.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.8.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.8.feed_forward.output_dense"
+    },
+    "9": {
+      "q_proj": "wav2vec2.encoder.layers.9.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.9.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.9.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.9.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.9.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.9.feed_forward.output_dense"
+    },
+    "10": {
+      "q_proj": "wav2vec2.encoder.layers.10.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.10.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.10.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.10.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.10.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.10.feed_forward.output_dense"
+    },
+    "11": {
+      "q_proj": "wav2vec2.encoder.layers.11.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.11.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.11.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.11.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.11.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.11.feed_forward.output_dense"
+    },
+    "12": {
+      "q_proj": "wav2vec2.encoder.layers.12.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.12.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.12.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.12.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.12.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.12.feed_forward.output_dense"
+    },
+    "13": {
+      "q_proj": "wav2vec2.encoder.layers.13.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.13.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.13.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.13.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.13.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.13.feed_forward.output_dense"
+    },
+    "14": {
+      "q_proj": "wav2vec2.encoder.layers.14.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.14.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.14.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.14.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.14.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.14.feed_forward.output_dense"
+    },
+    "15": {
+      "q_proj": "wav2vec2.encoder.layers.15.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.15.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.15.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.15.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.15.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.15.feed_forward.output_dense"
+    },
+    "16": {
+      "q_proj": "wav2vec2.encoder.layers.16.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.16.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.16.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.16.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.16.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.16.feed_forward.output_dense"
+    },
+    "17": {
+      "q_proj": "wav2vec2.encoder.layers.17.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.17.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.17.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.17.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.17.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.17.feed_forward.output_dense"
+    },
+    "18": {
+      "q_proj": "wav2vec2.encoder.layers.18.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.18.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.18.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.18.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.18.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.18.feed_forward.output_dense"
+    },
+    "19": {
+      "q_proj": "wav2vec2.encoder.layers.19.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.19.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.19.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.19.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.19.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.19.feed_forward.output_dense"
+    },
+    "20": {
+      "q_proj": "wav2vec2.encoder.layers.20.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.20.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.20.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.20.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.20.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.20.feed_forward.output_dense"
+    },
+    "21": {
+      "q_proj": "wav2vec2.encoder.layers.21.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.21.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.21.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.21.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.21.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.21.feed_forward.output_dense"
+    },
+    "22": {
+      "q_proj": "wav2vec2.encoder.layers.22.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.22.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.22.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.22.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.22.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.22.feed_forward.output_dense"
+    },
+    "23": {
+      "q_proj": "wav2vec2.encoder.layers.23.attention.q_proj",
+      "k_proj": "wav2vec2.encoder.layers.23.attention.k_proj",
+      "v_proj": "wav2vec2.encoder.layers.23.attention.v_proj",
+      "out_proj": "wav2vec2.encoder.layers.23.attention.out_proj",
+      "intermediate_dense": "wav2vec2.encoder.layers.23.feed_forward.intermediate_dense",
+      "output_dense": "wav2vec2.encoder.layers.23.feed_forward.output_dense"
+    }
+  },
+  "versions": {
+    "torch": "2.14.0+cu130",
+    "transformers": "5.17.0"
+  }
+}
