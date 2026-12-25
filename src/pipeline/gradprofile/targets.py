@@ -3,7 +3,8 @@
 transformers' wav2vec2, HuBERT and WavLM encoders all keep their transformer blocks in
 `<backbone>.encoder.layers` with the self-attention at `layer.attention` and its four
 projections as nn.Linear `q_proj`, `k_proj`, `v_proj`, `out_proj` -- the same modules
-pipeline.pecopt's LoRA targets by name. So one function finds them for every model; only
+pipeline.pecopt's LoRA targets by name -- and the feed-forward block at `layer.feed_forward`
+with nn.Linear `intermediate_dense` (fc1) and `output_dense` (fc2). So one function finds them for every model; only
 the SSL objective that produces the gradients is model-specific.
 """
 
@@ -11,14 +12,15 @@ import hashlib
 
 import torch
 
-from pipeline.gradprofile.scoring import PROJECTIONS, Target
+from pipeline.gradprofile.scoring import ATTENTION_PROJECTIONS, PROJECTIONS, Target
 
 
 def attention_projection_targets(model, backbone, projections: list[str]) -> list[Target]:
     """The weight matrix of every requested projection in every encoder layer.
 
-    Only `.weight` (the matrix a LoRA wraps); biases, the FFN, layer norms, the positional
-    convolution and the CNN are left out. Raises if a layer lacks one of the projections.
+    Only `.weight` (the matrix a LoRA wraps); biases, layer norms, the positional
+    convolution and the CNN are left out, and the FFN unless its matrices are requested.
+    Raises if a layer lacks one of the projections.
     """
     unknown = [p for p in projections if p not in PROJECTIONS]
     if unknown or not projections:
@@ -28,11 +30,11 @@ def attention_projection_targets(model, backbone, projections: list[str]) -> lis
     names = {id(p): n for n, p in model.named_parameters()}
     targets = []
     for index, layer in enumerate(backbone.encoder.layers):
-        attention = getattr(layer, "attention", None)
         for proj in projections:
-            linear = getattr(attention, proj, None)
+            block = "attention" if proj in ATTENTION_PROJECTIONS else "feed_forward"
+            linear = getattr(getattr(layer, block, None), proj, None)
             if not isinstance(linear, torch.nn.Linear):
-                raise TypeError(f"encoder layer {index} has no attention.{proj} nn.Linear")
+                raise TypeError(f"encoder layer {index} has no {block}.{proj} nn.Linear")
             targets.append(Target(index, proj, names[id(linear.weight)], linear.weight))
     return targets
 

@@ -20,7 +20,14 @@ from pipeline.gradprofile.scoring import METRICS, PROJECTIONS
 LANGUAGES = ("sinhala", "tamil")
 # --language: one language, or both (which also gives the combined bilingual profile)
 LANGUAGE_MODES = {"sinhala": ["sinhala"], "tamil": ["tamil"], "both": ["sinhala", "tamil"]}
-PROJECTION_TOKENS = {"q_proj": "q", "k_proj": "k", "v_proj": "v", "out_proj": "o"}
+PROJECTION_TOKENS = {
+    "q_proj": "q",
+    "k_proj": "k",
+    "v_proj": "v",
+    "out_proj": "o",
+    "intermediate_dense": "f1",
+    "output_dense": "f2",
+}
 
 
 class HeadWarmupConfig(BaseModel):
