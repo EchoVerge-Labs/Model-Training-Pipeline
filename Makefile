@@ -1,4 +1,4 @@
-.PHONY: setup lint test check-slsb phase0 snapshot index select pull shard fit-kmeans labels train ckpt bench report name run-name all clean help
+.PHONY: setup lint test check-slsb phase0 snapshot index select import-selection pull shard fit-kmeans labels train start stop status ckpt score-ckpt bench report name run-name all clean help
 
 # Load local credentials/config for recipes. Values already supplied by the
 # shell win over .env (make's own include would otherwise overwrite them, e.g.
@@ -13,7 +13,7 @@ export $(ENV_VARS)
 PYTHON ?= $(if $(wildcard $(CURDIR)/.venv/bin/python),$(CURDIR)/.venv/bin/python,python3)
 export PYTHONPATH := $(CURDIR)/src$(if $(PYTHONPATH),:$(PYTHONPATH))
 
-# Model-specific targets (name, phase0, fit-kmeans, labels, train, ckpt, bench, report, all)
+# Model-specific targets (name, phase0, fit-kmeans, labels, train, start, ckpt, score-ckpt, bench, report, all)
 # need MODEL=mhubert147|hubert|wavlm|xlsr|wav2vec2, e.g. `make train MODEL=wavlm`. There is
 # deliberately no default: a forgotten MODEL= would otherwise train the wrong model for days.
 MODEL ?=
@@ -99,6 +99,15 @@ index:  ## index every wav on the Drive mount (relpath + size)
 select:  ## select the training subset (needs `make index` first; FORCE=1 to replace a different selection)
 	$(PYTHON) -m pipeline.data.select --config $(DATA_CONFIG) $(RUN_ARGS) $(if $(FORCE),--force)
 
+# Channels an imported selection may never contain (comma-separated).
+FORBID ?= aaivu
+import-selection:  ## import a selection made elsewhere: TRAIN_CSV= DEV_CSV= VARIANT= (CHECK=1 writes nothing; FORCE=1 replaces)
+	$(if $(and $(TRAIN_CSV),$(DEV_CSV)),,$(error set TRAIN_CSV= and DEV_CSV=, the two lists to import))
+	$(PYTHON) -m pipeline.data.import_selection --config $(DATA_CONFIG) $(RUN_ARGS) \
+	  --train-csv "$(TRAIN_CSV)" --dev-csv "$(DEV_CSV)" \
+	  $(foreach c,$(subst $(comma), ,$(FORBID)),--forbid-channel=$(c)) \
+	  $(if $(CHECK),--check-only) $(if $(FORCE),--force)
+
 pull:  ## copy the selected clips from the Drive mount to data/raw/
 	$(PYTHON) -m pipeline.data.materialise --config $(DATA_CONFIG) $(RUN_ARGS)
 
@@ -125,6 +134,17 @@ train:  ## continued pre-training of MODEL -> models/<run>/, reports/<run>/ (HuB
 	@mkdir -p logs/$(RUN)
 	bash -o pipefail -c 'bash scripts/launch_pretrain.sh --config $(CONFIG) $(RUN_ARGS) 2>&1 | tee -a logs/$(RUN)/train.log'
 
+start:  ## `make train` in tmux, restarted by itself after a power cut, a reboot or a crash; THEN="ckpt bench report" runs those after it
+	$(REQUIRE_MODEL)
+	$(REQUIRE_RUN)
+	@MODEL='$(MODEL)' VARIANT='$(VARIANT)' TAG='$(TAG)' THEN='$(THEN)' bash scripts/autoresume.sh start $(RUN)
+
+stop:  ## stop the run started with `make start`, for good (the same `make start` continues it)
+	@bash scripts/autoresume.sh stop
+
+status:  ## the runs that restart by themselves, and their newest checkpoints
+	@bash scripts/autoresume.sh status
+
 check-slsb:  ## the slsb make ckpt / make bench will run (SLSB_BIN, else ../SLSB-benchmark/.venv, else PATH) and its version
 	@$(PYTHON) -m pipeline.eval.slsb
 
@@ -133,6 +153,12 @@ ckpt:  ## select the best checkpoint via proxy eval -> models/<run>/selected/
 	$(REQUIRE_RUN)
 	@mkdir -p logs/$(RUN)
 	bash -o pipefail -c '$(PYTHON) -m pipeline.eval.select_checkpoint --config $(CONFIG) $(RUN_ARGS) $(INCOMPLETE_ARG) 2>&1 | tee -a logs/$(RUN)/ckpt.log'
+
+score-ckpt:  ## optional: speaker dev scores of EVERY milestone -> reports/<run>/checkpoint_scores.csv (TASKS=sid,asv; FORCE=1 rescores; NO_LOG=1); does not change the selection
+	$(REQUIRE_MODEL)
+	$(REQUIRE_RUN)
+	@mkdir -p logs/$(RUN)
+	bash -o pipefail -c '$(PYTHON) -m pipeline.eval.score_checkpoints --config $(CONFIG) $(RUN_ARGS) $(INCOMPLETE_ARG) $(if $(TASKS),--tasks=$(TASKS)) $(if $(FORCE),--force) $(if $(NO_LOG),--no-log) 2>&1 | tee -a logs/$(RUN)/score-ckpt.log'
 
 bench:  ## SLSB benchmark -> reports/<run>/bench/ + one leaderboard row; FROZEN=1 for <model>-frozen, UPSTREAM= NAME= for any other
 	$(REQUIRE_MODEL)

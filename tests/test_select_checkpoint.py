@@ -256,3 +256,80 @@ def test_a_failed_eval_stops_the_selection_instead_of_ranking_last(tmp_path, mon
     with pytest.raises(SystemExit, match="failed for checkpoint-9000"):
         select_checkpoint.main()
     assert not (tmp_path / "model" / "selected").exists()
+
+
+TIE = {"margin": 0.002, "tasks": ["sid", "asv"]}
+
+
+def _select_with_tie_break(tmp_path, monkeypatch, scores, tie_break=TIE):
+    """Run make ckpt's selection on scores[task][step]; returns the report and the evals run."""
+    raw = load_raw_params("params-wavlm.yaml")
+    raw["pretrain"]["output_dir"] = str(tmp_path / "model")
+    raw["checkpoint_selection"]["tie_break"] = tie_break
+    cfg = tmp_path / "params-wavlm.yaml"
+    cfg.write_text(yaml.safe_dump(raw))
+    claim_run_folder(Params.from_yaml(str(cfg)))
+    for step in raw["pretrain"]["milestone_checkpoints"]:
+        _backbone(tmp_path / "model" / f"checkpoint-{step}")
+    evals = []
+
+    def evaluate(ckpt, task, *args, **kwargs):
+        step = int(ckpt.name.split("-")[1])
+        evals.append((task, step))
+        return scores[task][step]
+
+    monkeypatch.setattr(select_checkpoint, "find_slsb", lambda version: ["slsb"])
+    monkeypatch.setattr(select_checkpoint, "evaluate_checkpoint", evaluate)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["x", "--config", str(cfg), "--allow-incomplete"])
+    select_checkpoint.main()
+    path = tmp_path / "reports" / "wavlm-large-copt-si-ta-200h-v2" / "checkpoint_selection.json"
+    return json.loads(path.read_text()), evals
+
+
+def test_a_clear_winner_needs_no_tie_break(tmp_path, monkeypatch):
+    asr = {4500: 0.2095, 9000: 0.2013, 13500: 0.2040}
+    report, evals = _select_with_tie_break(tmp_path, monkeypatch, {"asr": asr})
+    assert report["best_checkpoint"] == "checkpoint-9000"
+    assert report["tie_break"]["tied"] == ["checkpoint-9000"]
+    assert {task for task, _ in evals} == {"asr"}
+
+
+def test_speaker_dev_scores_decide_between_near_tied_checkpoints(tmp_path, monkeypatch):
+    scores = {
+        "asr": {4500: 0.2095, 9000: 0.2016, 13500: 0.2013},
+        "sid": {9000: -0.85, 13500: -0.83},  # accuracy, negated by evaluate_checkpoint
+        "asv": {9000: 0.095, 13500: 0.098},
+    }
+    report, evals = _select_with_tie_break(tmp_path, monkeypatch, scores)
+    assert report["best_checkpoint"] == "checkpoint-9000"
+    assert report["best_score"] == 0.2016  # still the winner's ASR dev CER
+    errors = report["tie_break"]["dev_errors"]["checkpoint-9000"]
+    assert errors == {"sid": pytest.approx(0.15), "asv": 0.095}
+    assert ("sid", 4500) not in evals  # only the tied checkpoints are probed again
+
+
+def test_checkpoints_level_on_every_score_keep_the_latest(tmp_path, monkeypatch):
+    scores = {
+        "asr": {4500: 0.2095, 9000: 0.2013, 13500: 0.2016},
+        "sid": {9000: -0.840, 13500: -0.839},
+        "asv": {9000: 0.098, 13500: 0.098},
+    }
+    report, _ = _select_with_tie_break(tmp_path, monkeypatch, scores)
+    assert report["best_checkpoint"] == "checkpoint-13500"
+
+
+def test_a_failed_tie_break_eval_selects_nothing(tmp_path, monkeypatch):
+    scores = {
+        "asr": {4500: 0.2095, 9000: 0.2013, 13500: 0.2016},
+        "sid": {9000: float("inf"), 13500: -0.84},
+        "asv": {9000: 0.098, 13500: 0.098},
+    }
+    with pytest.raises(SystemExit, match="tie-break eval"):
+        _select_with_tie_break(tmp_path, monkeypatch, scores)
+    assert not (tmp_path / "model" / "selected").exists()
+
+
+def test_a_tie_break_task_without_a_dev_score_is_refused_before_any_eval(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit, match="tie_break needs"):
+        _select_with_tie_break(tmp_path, monkeypatch, {}, {"margin": 0.002, "tasks": ["er"]})

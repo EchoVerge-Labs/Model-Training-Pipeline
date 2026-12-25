@@ -1,0 +1,32 @@
+{
+  "labels": {
+    "path": "data/labels/wavlm-large-L18-k500-si-ta-2000h.jsonl.gz",
+    "sha256": "4b00661746ce2395797db379611604129fffc175953cdf1b474814ef2ce441b6",
+    "cuts": 396661,
+    "empty_cuts": 0
+  },
+  "shards": {
+    "dir": "data/shars/si-ta-2000h",
+    "data_id": "si-ta-2000h",
+    "cuts_sha256": "a35baaf9893b24b12b834872e4e5b9f3a7c47bb39a6ea9eb4560f1cd6a0b5163",
+    "manifest_sha256": "a907d3c398dc6428f83cf6cee258bf686cbeb6060307ca1c79c4205808496556"
+  },
+  "kmeans": {
+    "path": "models/kmeans/wavlm-large-L18-k500-si-ta-2000h.joblib",
+    "sha256": "5f517c676e26cd49f3214c2a6d13a15bb11cb0c3e80c240222d85f3df4ecbe5c",
+    "fitted_on": {
+      "dir": "data/shars/si-ta-2000h",
+      "data_id": "si-ta-2000h",
+      "cuts_sha256": "a35baaf9893b24b12b834872e4e5b9f3a7c47bb39a6ea9eb4560f1cd6a0b5163",
+      "manifest_sha256": "a907d3c398dc6428f83cf6cee258bf686cbeb6060307ca1c79c4205808496556"
+    }
+  },
+  "base_model": "microsoft/wavlm-large",
+  "layer": 18,
+  "code": {
+    "commit": "d674cd175674e3ebfba25401fa847ef7523c9fca",
+    "dirty": false,
+    "changed": []
+  },
+  "made_at": "2026-12-25T21:01:51Z"
+}

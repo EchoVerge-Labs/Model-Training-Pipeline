@@ -14,6 +14,7 @@ which is also its SLSB leaderboard row:
              settings; at the end `trained` (start to end), and from `make ckpt`
              `selected_checkpoint`
   metrics    the training curves (train/*); from `make ckpt` checkpoint_selection/<checkpoint>
+             and from the optional `make score-ckpt` checkpoint_scores/<task>_<score>
   artifacts  params.yaml (the merged config), pretrain_curves.csv, pretrain_metrics.json,
              pretrain_language_curves.csv (homog), kmeans_stats.json (HuBERT family),
              checkpoint_selection.json

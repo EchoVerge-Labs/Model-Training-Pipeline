@@ -7,6 +7,7 @@ to them).
 """
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -332,6 +333,37 @@ def test_resuming_trims_the_loss_curve_so_it_has_no_duplicates(tmp_path):
     assert curves.read_text() == CURVES_HEADER + "\n"
     prepare_curves(tmp_path / "missing.csv", 1500, CURVES_HEADER)  # resuming with no history file
     assert (tmp_path / "missing.csv").read_text() == CURVES_HEADER + "\n"
+
+
+def test_a_loss_curve_damaged_by_a_power_cut_does_not_stop_the_resume(tmp_path):
+    curves = tmp_path / "pretrain_curves.csv"
+    good = [f"{s},1,1,1,1,1,1,1,1" for s in (500, 1000)]
+    for tail in ("15", "1500,1,1", "\0" * 40, "\0" * 10 + "1000,1,1,1,1,1,1,1,1"):
+        curves.write_text("\n".join([CURVES_HEADER, *good, tail]))
+        prepare_curves(curves, 1500, CURVES_HEADER)
+        assert curves.read_text().splitlines() == [CURVES_HEADER, *good]
+
+
+def test_a_checkpoint_is_on_disk_before_it_gets_its_name(tmp_path, monkeypatch):
+    """After a power cut a renamed checkpoint must hold its data, not empty files."""
+    events, real_fsync, real_replace = [], os.fsync, os.replace
+
+    def fsync(fd):
+        events.append(Path(os.readlink(f"/proc/self/fd/{fd}")))
+        real_fsync(fd)
+
+    def replace(src, dst):
+        events.append("rename")
+        real_replace(src, dst)
+
+    monkeypatch.setattr("pipeline.common.checkpoints.os.fsync", fsync)
+    monkeypatch.setattr("pipeline.common.checkpoints.os.replace", replace)
+    ckpt = _write_checkpoint(tmp_path, 3)
+
+    renamed = len(events) - 1 - events[::-1].index("rename")
+    synced = {p.name for p in events[:renamed] if p != "rename"}
+    assert {p.name for p in ckpt.iterdir()} | {"checkpoint-3.tmp"} <= synced
+    assert events[renamed + 1 :] == [tmp_path]
 
 
 # ── the collapse detector ──

@@ -91,11 +91,23 @@ def prune_checkpoints(output_dir: Path, milestones: list[int], keep_last_n: int)
         shutil.rmtree(old)
 
 
+def _sync_to_disk(folder: Path) -> None:
+    """Force a folder's files, and its list of names, out of the page cache onto the disk."""
+    for path in (*(p for p in folder.rglob("*") if p.is_file()), folder):
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
 def save_checkpoint(
     raw_model, feature_extractor, optimizer, global_step: int, ckpt_dir: Path, **extra_state
 ) -> Path:
     """Write ckpt_dir atomically: everything goes to <ckpt_dir>.tmp, then one rename, so a
     crash mid-save (a checkpoint is several GB) can't leave a directory that looks complete.
+    The files are synced to disk before the rename: after a power cut the rename could
+    otherwise be there and the data not, which is a complete-looking, damaged checkpoint.
     extra_state is saved next to the optimizer (e.g. the contrastive Gumbel temperature)."""
     import torch
 
@@ -110,9 +122,15 @@ def save_checkpoint(
         {"optimizer": optimizer.state_dict(), "global_step": global_step, **extra_state},
         tmp / STATE_FILE,
     )
+    _sync_to_disk(tmp)
     if ckpt_dir.exists():
         shutil.rmtree(ckpt_dir)
     os.replace(tmp, ckpt_dir)
+    fd = os.open(ckpt_dir.parent, os.O_RDONLY)  # the rename itself, before older ones are pruned
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
     return ckpt_dir
 
 
@@ -165,11 +183,19 @@ def prepare_curves(path: Path, resume_step: int, header: str) -> None:
     """Fresh run: start the loss-curve CSV. Resume: keep the rows up to the step
     being resumed from and drop later ones, which get re-logged when those steps
     re-run -- so the history has no gaps and no duplicates. `header` is the family's
-    own column list."""
+    own column list. A row cut short by a power loss (half a line, or zero bytes) is dropped."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    lines = path.read_text().splitlines() if resume_step > 0 and path.exists() else []
-    if not lines:
+    keep = resume_step > 0 and path.exists()
+    lines = path.read_text(errors="replace").splitlines() if keep else []
+    if not lines or "," not in lines[0]:
         path.write_text(header + "\n")
         return
-    kept = [row for row in lines[1:] if row and int(row.split(",", 1)[0]) <= resume_step]
+    columns = lines[0].count(",")
+    kept = [
+        row
+        for row in lines[1:]
+        if row.count(",") == columns
+        and (step := row.split(",", 1)[0]).isdecimal()
+        and int(step) <= resume_step
+    ]
     path.write_text("\n".join([lines[0], *kept]) + "\n")

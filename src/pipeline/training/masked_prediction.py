@@ -57,8 +57,8 @@ from pipeline.common.checkpoints import (
     HEAD_FILE,
     STATE_FILE,
     checkpoint_step,
+    find_resume,
     is_complete_checkpoint,
-    latest_checkpoint,
     load_training_state,
     prepare_curves,
     prune_checkpoints,
@@ -207,8 +207,9 @@ def resume_point(
 ) -> tuple[int, Path] | None:
     """(step, checkpoint dir) to resume from, or None to start fresh. An explicit
     --resume-from must be a complete checkpoint; otherwise the newest complete one in
-    output_dir is used (--no-resume disables that). A PE-CoPT run's checkpoint is only
-    complete with its pecopt.json and adapter file. Mirrors the contrastive trainer."""
+    output_dir is used (--no-resume disables that), or the one before it if that one cannot be
+    read. A PE-CoPT run's checkpoint is only complete with its pecopt.json and adapter file.
+    Mirrors the contrastive trainer."""
     if resume_from is not None:
         path = Path(resume_from)
         if not is_complete_checkpoint(path, parameter_efficient=parameter_efficient):
@@ -218,9 +219,10 @@ def resume_point(
                 f"its adapter file)"
             )
         return checkpoint_step(path), path
-    if not auto_resume:
-        return None
-    return latest_checkpoint(output_dir, parameter_efficient=parameter_efficient)
+    found = find_resume(
+        None, output_dir, "cpu", auto_resume, parameter_efficient=parameter_efficient
+    )
+    return (checkpoint_step(found[0]), found[0]) if found else None
 
 
 def build_masked_model(spec, cfg, num_clusters: int, resume_dir: Path | None = None):
