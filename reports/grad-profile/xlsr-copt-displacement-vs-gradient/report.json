@@ -1,0 +1,325 @@
+{
+  "model": "XLS-R 300M",
+  "base": "facebook/wav2vec2-xls-r-300m",
+  "base_file": "/home/anas22/.cache/huggingface/hub/models--facebook--wav2vec2-xls-r-300m/snapshots/1a640f32ac3e39899438a2931f9924c02f080a54/pytorch_model.bin",
+  "base_cross_check": {
+    "file": "/home/anas22/.cache/huggingface/hub/models--facebook--wav2vec2-xls-r-300m/snapshots/13c621bf60edceade45b15915ef17bfbe73e4979/model.safetensors",
+    "identical_layer_tensors": true
+  },
+  "run": "models/xlsr300m-si-ta-200h-homogeneous",
+  "selected_step": 9000,
+  "checkpoints": [
+    {
+      "step": 3000,
+      "weights_sha256_16": "ef50f5ec2f87303c",
+      "adam_step": 3000.0,
+      "weight_decay_shrink": 0.0012489696788512417
+    },
+    {
+      "step": 4500,
+      "weights_sha256_16": "77261dc1b6fb56cd",
+      "adam_step": 4500.0,
+      "weight_decay_shrink": 0.00199775231014121
+    },
+    {
+      "step": 6000,
+      "weights_sha256_16": "e6119c638bce62e2",
+      "adam_step": 6000.0,
+      "weight_decay_shrink": 0.0027459735648570627
+    },
+    {
+      "step": 7500,
+      "weights_sha256_16": "8355766edc1f9a11",
+      "adam_step": 7500.0,
+      "weight_decay_shrink": 0.003234780654856162
+    },
+    {
+      "step": 9000,
+      "weights_sha256_16": "52337ab9be128976",
+      "adam_step": 9000.0,
+      "weight_decay_shrink": 0.0034293115578241107
+    },
+    {
+      "step": 10500,
+      "weights_sha256_16": "4b550b6df38f138b",
+      "adam_step": 10500.0,
+      "weight_decay_shrink": 0.003506745135917644
+    },
+    {
+      "step": 12000,
+      "weights_sha256_16": "97b170fa7b838833",
+      "adam_step": 12000.0,
+      "weight_decay_shrink": 0.0035375703236507627
+    },
+    {
+      "step": 13500,
+      "weights_sha256_16": "d8e64b894226d7fe",
+      "adam_step": 13500.0,
+      "weight_decay_shrink": 0.0035498417864702203,
+      "equals_final_model": true
+    }
+  ],
+  "profile": "reports/grad-profile/xlsr300m-base-qkvof1f2-si-ta-64x200s-seed0",
+  "profile_fp32": "reports/grad-profile/xlsr300m-base-qkvof1f2-si-ta-64x200s-seed0-fp32",
+  "attention_seeds": [
+    "reports/grad-profile/xlsr300m-base-qkvo-si-ta-64x200s-seed0",
+    "reports/grad-profile/xlsr300m-base-qkvo-si-ta-64x200s-seed1",
+    "reports/grad-profile/xlsr300m-base-qkvo-si-ta-64x200s-seed2"
+  ],
+  "attention_profile_reproduces_seed0": {
+    "max_abs_diff": 0.0,
+    "identical": true
+  },
+  "top8_layers_1_based": {
+    "attention": {
+      "gradient_rms_top8": [
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        12,
+        21
+      ],
+      "displacement_rms_top8": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        18,
+        20
+      ],
+      "displacement_relative_top8": [
+        1,
+        2,
+        3,
+        4,
+        20,
+        21,
+        22,
+        23
+      ]
+    },
+    "qv": {
+      "gradient_rms_top8": [
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        12,
+        16
+      ],
+      "displacement_rms_top8": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        18,
+        20
+      ],
+      "displacement_relative_top8": [
+        1,
+        2,
+        3,
+        4,
+        20,
+        21,
+        22,
+        23
+      ]
+    },
+    "ffn": {
+      "gradient_rms_top8": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "displacement_rms_top8": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        14,
+        15
+      ],
+      "displacement_relative_top8": [
+        1,
+        2,
+        3,
+        4,
+        20,
+        21,
+        23,
+        24
+      ]
+    },
+    "layer": {
+      "gradient_rms_top8": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        21
+      ],
+      "displacement_rms_top8": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        20
+      ],
+      "displacement_relative_top8": [
+        1,
+        2,
+        3,
+        4,
+        20,
+        21,
+        22,
+        23
+      ]
+    }
+  },
+  "max_over_min_across_layers": {
+    "attention": {
+      "gradient_rms": 9.724,
+      "gradient_taylor": 5.752,
+      "adam_grad_rms": 4.957,
+      "adam_update_rms": 1.841,
+      "displacement_rms": 1.371,
+      "displacement_relative": 1.524
+    },
+    "qv": {
+      "gradient_rms": 5.462,
+      "gradient_taylor": 6.445,
+      "adam_grad_rms": 4.792,
+      "adam_update_rms": 1.886,
+      "displacement_rms": 1.361,
+      "displacement_relative": 1.586
+    },
+    "ffn": {
+      "gradient_rms": 4.993,
+      "gradient_taylor": 7.594,
+      "adam_grad_rms": 4.704,
+      "adam_update_rms": 1.945,
+      "displacement_rms": 1.669,
+      "displacement_relative": 1.66
+    },
+    "layer": {
+      "gradient_rms": 6.664,
+      "gradient_taylor": 6.561,
+      "adam_grad_rms": 4.452,
+      "adam_update_rms": 1.861,
+      "displacement_rms": 1.481,
+      "displacement_relative": 1.598
+    },
+    "q": {
+      "gradient_rms": 4.07,
+      "gradient_taylor": 6.785,
+      "adam_grad_rms": 3.473,
+      "adam_update_rms": 2.24,
+      "displacement_rms": 1.475,
+      "displacement_relative": 1.625
+    },
+    "k": {
+      "gradient_rms": 26.205,
+      "gradient_taylor": 10.361,
+      "adam_grad_rms": 9.391,
+      "adam_update_rms": 2.608,
+      "displacement_rms": 1.341,
+      "displacement_relative": 1.722
+    },
+    "v": {
+      "gradient_rms": 10.378,
+      "gradient_taylor": 9.022,
+      "adam_grad_rms": 7.256,
+      "adam_update_rms": 1.995,
+      "displacement_rms": 1.343,
+      "displacement_relative": 1.839
+    },
+    "o": {
+      "gradient_rms": 9.692,
+      "gradient_taylor": 9.215,
+      "adam_grad_rms": 9.769,
+      "adam_update_rms": 2.416,
+      "displacement_rms": 1.451,
+      "displacement_relative": 1.849
+    },
+    "fc1": {
+      "gradient_rms": 4.27,
+      "gradient_taylor": 5.714,
+      "adam_grad_rms": 3.689,
+      "adam_update_rms": 1.702,
+      "displacement_rms": 1.402,
+      "displacement_relative": 1.549
+    },
+    "fc2": {
+      "gradient_rms": 8.658,
+      "gradient_taylor": 13.866,
+      "adam_grad_rms": 8.13,
+      "adam_update_rms": 2.53,
+      "displacement_rms": 2.257,
+      "displacement_relative": 1.928
+    }
+  },
+  "pooled_matrices": {
+    "bf16:rms_vs_rms": {
+      "n": 144,
+      "spearman": 0.4982758620689655,
+      "spearman_p": 2.0839710051030217e-10
+    },
+    "bf16:rms_vs_rms:within_type_mean_rho": 0.3347826086956522,
+    "bf16:taylor_vs_relative": {
+      "n": 144,
+      "spearman": 0.08724379069206656,
+      "spearman_p": 0.29843970827058763
+    },
+    "bf16:taylor_vs_relative:within_type_mean_rho": -0.13376811594202895,
+    "bf16:rms_vs_relative": {
+      "n": 144,
+      "spearman": 0.1444498030704927,
+      "spearman_p": 0.0841027189617517
+    },
+    "bf16:rms_vs_relative:within_type_mean_rho": -0.0947826086956522,
+    "fp32:rms_vs_rms": {
+      "n": 144,
+      "spearman": 0.4981110843179809,
+      "spearman_p": 2.1171999642733913e-10
+    },
+    "fp32:rms_vs_rms:within_type_mean_rho": 0.33362318840579713,
+    "fp32:taylor_vs_relative": {
+      "n": 144,
+      "spearman": 0.08662085041395387,
+      "spearman_p": 0.30191626408079436
+    },
+    "fp32:taylor_vs_relative:within_type_mean_rho": -0.1359420289855072,
+    "fp32:rms_vs_relative": {
+      "n": 144,
+      "spearman": 0.1426774375050237,
+      "spearman_p": 0.08801805518189348
+    },
+    "fp32:rms_vs_relative:within_type_mean_rho": -0.09376811594202901
+  },
+  "figure": "gradient_vs_displacement.png",
+  "elapsed_seconds": 48.9
+}
