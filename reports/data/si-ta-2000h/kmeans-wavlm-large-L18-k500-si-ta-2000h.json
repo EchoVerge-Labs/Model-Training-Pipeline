@@ -1,0 +1,18 @@
+{
+  "layer": 18,
+  "num_clusters": 500,
+  "frames_used": 1998815,
+  "sampled_cuts": 7952,
+  "sampled_hours": 40.0,
+  "inertia": 65156321280.0,
+  "cluster_usage_min": 702,
+  "cluster_usage_max": 12261,
+  "clusters_used": 500,
+  "kmeans_sha256": "5f517c676e26cd49f3214c2a6d13a15bb11cb0c3e80c240222d85f3df4ecbe5c",
+  "fitted_on": {
+    "dir": "data/shars/si-ta-2000h",
+    "data_id": "si-ta-2000h",
+    "cuts_sha256": "a35baaf9893b24b12b834872e4e5b9f3a7c47bb39a6ea9eb4560f1cd6a0b5163",
+    "manifest_sha256": "a907d3c398dc6428f83cf6cee258bf686cbeb6060307ca1c79c4205808496556"
+  }
+}

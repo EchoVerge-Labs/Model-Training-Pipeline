@@ -1,0 +1,29 @@
+{
+  "data_id": "si-ta-2000h",
+  "fingerprint": "bb3a30856715488a",
+  "select": {
+    "seed": 1337,
+    "target_hours": 2000.0,
+    "language_mix": {
+      "sinhala": 0.5,
+      "tamil": 0.5
+    },
+    "min_segment_seconds": 3.0,
+    "max_segment_seconds": 900.0,
+    "max_hours_per_channel": 12.0,
+    "holdout_hours": 2.0,
+    "exclude_channels_file": "data/catalog/eval_contamination_blocklist.txt"
+  },
+  "imported_from": {
+    "note": "chosen outside this pipeline; of the select settings only target_hours and language_mix were applied",
+    "train_csv_sha256": "b364f0be74e70d7c5e1cd4d9c0a1dabae1e5ae8b4dd9697e4ffd9727aae331ca",
+    "dev_csv_sha256": "1d6d99655e7b9270c6256c6fc8e324be75e4d830fb3772cc0b12b30df66ff828",
+    "forbidden_channels": [
+      "aaivu"
+    ]
+  },
+  "manifests": {
+    "train.jsonl": "a907d3c398dc6428f83cf6cee258bf686cbeb6060307ca1c79c4205808496556",
+    "dev.jsonl": "afe7c3a52b313f6e8177b014cb44a417f9c23869320958c01e9689e1be0f7eed"
+  }
+}

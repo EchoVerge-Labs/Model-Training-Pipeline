@@ -39,6 +39,13 @@ V = "configs/variants/"
         ("params-mhubert147.yaml", ["adapter.yaml"], None, "mhubert147-adapter-si-ta-200h-v2"),
         ("params-xlsr.yaml", ["gclora.yaml"], "r16", "xlsr300m-gclora-si-ta-200h-v2-r16"),
         ("params-wavlm.yaml", ["smoke-1h.yaml"], None, "wavlm-large-copt-si-ta-1h-v2-smoke"),
+        ("params-wavlm.yaml", ["2000h.yaml"], None, "wavlm-large-copt-si-ta-2000h-u45000-v2"),
+        (
+            "params-xlsr.yaml",
+            ["2000h.yaml", "gumbel05.yaml"],
+            None,
+            "xlsr300m-copt-si-ta-2000h-u45000-v2-gumbel05",
+        ),
         ("params-xlsr.yaml", ["smoke-1h.yaml"], None, "xlsr300m-copt-si-ta-1h-v2-smoke"),
     ],
 )
@@ -369,3 +376,41 @@ def test_a_hand_set_run_name_must_follow_the_convention(tmp_path, name, problem)
     overlay.write_text(yaml.safe_dump({"run_name": name}))
     with pytest.raises(ValueError, match=problem):
         Params.from_yaml("params-xlsr.yaml", [str(overlay)])
+
+
+def test_an_imported_selection_records_its_source_instead_of_the_catalog(tmp_path):
+    from pipeline.data.select import SELECTION_FILE, claim_manifest_dir
+
+    d = DataParams.from_yaml("params-data.yaml")
+    d.select.manifest_dir = str(tmp_path)
+    source = {"train_csv_sha256": "abc"}
+    claim_manifest_dir(d, {"train.jsonl": "x\n"}, source=source)
+    record = json.loads((tmp_path / SELECTION_FILE).read_text())
+    assert record["imported_from"] == source and "catalog_sha256" not in record
+
+
+def test_every_model_shares_the_2000h_selection():
+    params = [
+        Params.from_yaml(f"params-{key}.yaml", [V + "2000h.yaml"])
+        for key in ("mhubert147", "hubert", "wavlm", "xlsr", "wav2vec2")
+    ]
+    assert {p.data_id for p in params} == {"si-ta-2000h"}
+    assert {p.select.manifest_dir for p in params} == {"data/manifests/si-ta-2000h"}
+    assert {p.shard.output_dir for p in params} == {"data/shars/si-ta-2000h"}
+    # one length and one set of checkpoints, so the models are compared at the same updates
+    assert {p.pretrain.max_updates for p in params} == {45000}
+    assert {p.pretrain.warmup_updates for p in params} == {3300}
+    milestones = {tuple(p.pretrain.milestone_checkpoints) for p in params}
+    assert milestones == {tuple(range(4500, 45001, 4500))}
+
+
+@pytest.mark.parametrize("model", ["mhubert147", "hubert", "wavlm"])
+def test_every_experiment_of_a_model_shares_its_2000h_labels(model):
+    def paths(*variants):
+        p = Params.from_yaml(f"params-{model}.yaml", [V + v for v in ("2000h.yaml", *variants)])
+        return p.cluster.kmeans_output, p.pretrain.labels_path
+
+    kmeans, labels = paths()
+    assert kmeans.endswith("-si-ta-2000h.joblib") and labels.endswith("-si-ta-2000h.jsonl.gz")
+    for variant in ("cnn.yaml", "homog.yaml", "lora.yaml", "adapter.yaml", "gclora.yaml"):
+        assert paths(variant) == (kmeans, labels)

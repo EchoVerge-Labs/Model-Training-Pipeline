@@ -438,7 +438,10 @@ def selection_record(params: DataParams) -> dict:
 
 
 def claim_manifest_dir(
-    params: DataParams, manifests: dict[str, str] | None = None, force: bool = False
+    params: DataParams,
+    manifests: dict[str, str] | None = None,
+    force: bool = False,
+    source: dict | None = None,
 ) -> None:
     """Refuse to replace a selection under the same data id with a different one.
 
@@ -447,14 +450,18 @@ def claim_manifest_dir(
     The second matters because a newer catalog with the same settings selects different
     clips (that is how a second, different "si-ta-200h" was made). `manifests` maps file
     names (train.jsonl, dev.jsonl) to the content about to be written; `force` replaces
-    the selection anyway.
+    the selection anyway. `source` says where an imported selection came from
+    (pipeline.data.import_selection); it is recorded in place of the catalog.
     """
     manifest_dir = Path(params.select.manifest_dir)
     path = manifest_dir / SELECTION_FILE
     manifests = manifests or {}
     record = selection_record(params)
-    catalog = Path(params.select.catalog_path)
-    record["catalog_sha256"] = sha256_file(catalog) if catalog.is_file() else None
+    if source is None:
+        catalog = Path(params.select.catalog_path)
+        record["catalog_sha256"] = sha256_file(catalog) if catalog.is_file() else None
+    else:
+        record["imported_from"] = source
     record["manifests"] = {name: sha256_text(text) for name, text in manifests.items()}
 
     problems = []

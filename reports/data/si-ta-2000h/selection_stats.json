@@ -1,0 +1,27 @@
+{
+  "target_hours": 2000.0,
+  "realised_train_hours": 2000.38,
+  "realised_holdout_hours": 1.51,
+  "shortfall_pct": -0.0,
+  "train_segments": 364624,
+  "holdout_segments": 229,
+  "candidate_segments": 364853,
+  "longest_train_segment_seconds": 869.8,
+  "cleaning": {},
+  "train_channels": 21283,
+  "holdout_channels": 41,
+  "channel_overlap": 0,
+  "hours_by_language": {
+    "sinhala": 1000.22,
+    "tamil": 1000.16
+  },
+  "hours_by_genre": {
+    "drama": 300.04,
+    "education": 400.07,
+    "interview": 300.06,
+    "news": 360.04,
+    "podcast_or_discussion": 280.05,
+    "political_speech": 240.06,
+    "vlog": 120.05
+  }
+}

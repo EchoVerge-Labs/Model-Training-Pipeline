@@ -51,7 +51,7 @@ make check-slsb                  # the slsb make ckpt / make bench will run: mus
 ```
 
 `make train` and `make phase0` start **real, hours-to-days-long GPU jobs on shared hardware**:
-run them in `tmux`, and check nothing else of this pipeline is running on the GPU
+run training with `make start` (it opens its own tmux session), and check nothing else of this pipeline is running on the GPU
 (`nvidia-smi`, `tmux ls`). Every per-model target needs `MODEL=` (`mhubert147`, `hubert`,
 `wavlm`, `xlsr`, `wav2vec2`); there is no default.
 
@@ -138,10 +138,11 @@ smoke test, run step 3 for that model first (the smoke variant reuses the 200 h 
 export M="MODEL=xlsr"                         # e.g. "MODEL=wavlm VARIANT=configs/variants/cnn.yaml TAG=…"
 RUN=$(make -s name $M); echo $RUN             # -> xlsr300m-copt-si-ta-200h-v2: is it the run you mean?
 make phase0 MODEL=xlsr                        # first run of a model/variant on this server: memory + time estimate
-tmux new -s "$RUN" "source .venv/bin/activate && make train $M; bash"
-#   13,500 updates; checkpoints every 1,500; milestones 4500/9000/13500. The window activates the
-#   venv itself (a tmux server started earlier would not have it) and stays open if training stops.
-#   detach: Ctrl-b d   |   re-attach: tmux attach -t $RUN
+make start $M                                 # `make train` in a tmux session named $RUN
+#   13,500 updates; checkpoints every 1,500; milestones 4500/9000/13500. It restarts by itself
+#   after a power cut, a reboot or a crash (see "Restarting by itself").
+#   watch: tmux attach -t $RUN   |   leave it running: Ctrl-b d
+#   make status   what is running, its newest checkpoint   |   make stop   stop it for good
 grep -m2 -E "^(Run|Base model):" logs/$RUN/train.log   # the run, its data and its base model
 tail -f reports/$RUN/pretrain_curves.csv      # progress (also the DagsHub ssl-pretraining run $RUN)
 ```
@@ -158,7 +159,7 @@ Before update 0, training stops if:
   (`ALLOW_EXISTING_NAME=1` reuses it on purpose);
 - `models/$RUN/` belongs to a different config or pipeline version.
 
-If training crashes, run the same `make train $M` again: it resumes from the newest checkpoint
+If training stops for good, run the same `make start $M` again: it resumes from the newest checkpoint
 (see [Resuming after a crash](#resuming-after-a-crash)).
 
 ### 6. Every run, after training has finished: in this order
@@ -407,6 +408,34 @@ against the index, records that path (not the bare name) in the manifests, and g
 a unique id. Repeated sheet rows are collapsed; rows that don't resolve to exactly one file are
 set aside in `reports/data/<data id>/unresolved_clips.csv` rather than guessed.
 
+**Importing a selection made elsewhere (2000 h).** `make select` picks whole channels and cannot
+balance programmes and speakers, so the 2000 h selection (`si-ta-2000h`, 1000 h per language) is
+chosen outside the pipeline and imported. All five models then use the same clips:
+
+```bash
+export D="VARIANT=configs/variants/2000h.yaml"
+make import-selection $D TRAIN_CSV=… DEV_CSV=… CHECK=1   # check only
+make import-selection $D TRAIN_CSV=… DEV_CSV=…           # -> data/manifests/si-ta-2000h/
+make shard $D                                            # once per server, for every model
+```
+
+It writes nothing if a clip is not `tagged=yes`, comes from an excluded channel (`FORBID=`,
+default `aaivu`), is listed twice, has another size on disk, or shares a source with the dev
+clips, or if a language is more than 2% off its hours. `selection.json` records the sha256 of
+both CSVs. Pass the same `VARIANT` to every later stage: it also sets 45,000 updates (about 9
+passes) for every model, a milestone every 4,500 and a 3-seed ASR probe with a speaker tie-break
+for `make ckpt`. For `xlsr` add `gumbel05.yaml`
+(`VARIANT=configs/variants/2000h.yaml,configs/variants/gumbel05.yaml`), so the Gumbel temperature
+stays at 0.5 as in its 200 h runs. The label files (about 400 MB each) are not in git; copy one with its
+`.provenance.json` and its k-means model to reuse it.
+
+`train.jsonl` (176 MB) is over GitHub's file limit too, so git holds `train.jsonl.gz`. On another
+server, unpack it before `make shard` or `make train`; it needs no import and no CSVs:
+
+```bash
+gzip -dk data/manifests/si-ta-2000h/train.jsonl.gz
+```
+
 ### Variants and tags
 
 A **variant** is an overlay in `configs/variants/` holding only what it changes; pass one or
@@ -419,6 +448,7 @@ more with `VARIANT=` (comma-separated), and the run's name follows:
 | `gclora.yaml` | PE-CoPT with GC-LoRA on every W_o, CNN frozen (WavLM, XLS-R, wav2vec2; see [docs/gc-lora.md](docs/gc-lora.md)) | method slot |
 | `gclora-*.yaml` | GC-LoRA pilots, head-only reference, LoRA-Output control, CNN stem LoRA ablation, smoke | `…-u1500-v2-lr6e-5`, `…-v2-loraout`, `…-v2-stem`, … |
 | `adapter.yaml`, `lora.yaml` | other PE-CoPT methods (templates, not implemented yet) | method slot |
+| `2000h.yaml` | the shared 2000 h selection, 45,000 updates (see [New selections](#new-selections)) | `…-si-ta-2000h-u45000` |
 | `smoke-1h.yaml` | 1 h selection, 68 updates, ER-only benchmark, the 200 h k-means; tag `smoke` | `…-si-ta-1h-v2-smoke` |
 
 ```bash
@@ -478,9 +508,34 @@ reuses the 200 h one).
 
 ## Resuming after a crash
 
+### Restarting by itself
+
+`make start` runs `make train` in tmux and brings it back without anyone logging in
+(`scripts/autoresume.sh`). It registers the run in `runs/<name>.run` and adds one `@reboot` line to
+your crontab (once; other lines are kept; no sudo). Then:
+
+- **Power cut or reboot:** once the machine is on again, the tmux session reopens, waits for the GPU
+  and up to 30 minutes for the network (DagsHub), and training resumes from the newest checkpoint.
+- **Crash:** it tries again after a minute, and gives up after 3 failures in a row without a new
+  checkpoint. The next reboot tries again.
+- **The later stages too:** `make start $M THEN="ckpt bench report"` also selects the checkpoint,
+  benchmarks it and writes the results table once training has finished. After a power cut it goes
+  on with the stage it was in. They do not run if training stops before its last update.
+- **Same code:** the run trains from its own checkout of the commit it was started from
+  (`runs/code-<commit>/`), so you can commit, switch branches or leave edits unfinished meanwhile.
+- **It ends** when training and the `THEN=` stages finish, when the health checks stop it, or with `make stop` or Ctrl-C
+  in its window. Continue a stopped run with the same `make start`.
+
+`make start` refuses uncommitted code and a second run on the same GPU. What happened is in
+`logs/<name>/autoresume.log`. It is for one server; start multi-node runs with `make train`.
+The machine must switch itself on when the power returns: that is a BIOS setting, not ours.
+
+### What a resume does
+
 Checkpoints (model + optimizer state + step) are written every `pretrain.save_every_updates`,
 **atomically**: everything lands in a `.tmp` dir that is renamed into place, so a crash
-mid-save can never leave a checkpoint that looks valid. Relaunching the same `make train`
+mid-save can never leave a checkpoint that looks valid, and it is synced to disk first, so neither
+can a power cut. Relaunching the same `make train`
 command **resumes automatically** from the newest complete checkpoint in `models/<name>/`
 (falling back to the previous one if the newest is unreadable), the loss-curve CSV keeps its
 history, and the DagsHub run continues. Relaunching a run that already reached `max_updates`
@@ -523,6 +578,28 @@ so the test set never influences selection. The winner is copied to `models/<nam
 and the scores go to `reports/<name>/checkpoint_selection.json` and to the run on DagsHub.
 If the proxy eval fails for any milestone, `make ckpt` stops without selecting (a failed
 milestone would otherwise just rank last); fix the slsb error it prints and run it again.
+
+**Near-ties.** With `checkpoint_selection.tie_break` set (as in `2000h.yaml`), milestones whose
+dev CER is within `margin` of the best are treated as level, since the probe itself varies by
+about 0.002. They are compared on the dev error of `tasks` (speaker ID and verification, mean);
+if that is also within `margin`, the latest one is kept. Without `tie_break` the lowest dev CER
+wins. The report lists the tied checkpoints and their errors.
+
+**Speaker scores of every checkpoint (optional).** `make ckpt` probes the speaker tasks only for
+near-ties. To see how speaker information changes over the whole training, run this after it:
+
+```bash
+make score-ckpt $M               # speaker ID and verification, every milestone
+make score-ckpt $M TASKS=sid     # speaker ID only
+```
+
+It uses the same probes, seeds and dev scores as `make ckpt` and **does not change the selected
+checkpoint**. The scores go to `reports/<name>/checkpoint_scores.csv` (one row per checkpoint and
+task: mean, s.d. and each seed) and to the run on DagsHub as `checkpoint_scores/*` curves over
+updates (`NO_LOG=1` skips DagsHub). An interrupted run is completed by the same command;
+`FORCE=1` scores everything again. With 10 milestones and 3 seeds, expect about 9 h for WavLM
+Large and 5 h for XLS-R. To run it by itself after everything else, end `make start`'s stages with
+it: `THEN="ckpt bench report score-ckpt"`.
 
 **Completion gate.** `make ckpt` and `make bench` refuse to run until the run's pre-training has
 **finished** (`reports/<name>/pretrain_metrics.json` with `completed: true`), so a half-trained
@@ -571,7 +648,7 @@ params file), one run per training run, named `<name>`:
   run, and `checkpoint_selection/<checkpoint>` (each milestone's dev score) from `make ckpt`;
 - files: `params.yaml` (the merged config), `pretrain_curves.csv`, `pretrain_metrics.json`,
   `pretrain_language_curves.csv` (homog), `kmeans_stats.json` (HuBERT family), and
-  `checkpoint_selection.json` from `make ckpt`.
+  `checkpoint_selection.json` from `make ckpt`, `checkpoint_scores.csv` from `make score-ckpt`.
 
 A resumed run continues the same MLflow run (its id is in `models/<name>/mlflow_run_id.txt`). A
 run ends **FINISHED** only when it reached `max_updates`; stopped early (stall / collapse
@@ -644,7 +721,7 @@ Code is grouped by concern; a model differs from another only by its registry sp
 ```
 params-data.yaml            shared data selection + sharding
 params-<model>.yaml         one per model: base, objective, cluster, selection, benchmark
-configs/variants/           overlays: cnn, homog, adapter / lora / gclora (+ gclora-*), smoke-1h
+configs/variants/           overlays: cnn, homog, adapter / lora / gclora (+ gclora-*), 2000h, smoke-1h
 docs/gc-lora.md             GC-LoRA continued pre-training: placement, runs, checkpoints, checks
 src/pipeline/
   train.py                  CLI entry point; dispatches on objective family
@@ -660,9 +737,9 @@ src/pipeline/
     masked_model.py            backbone + linear cluster-id head
     language_batching.py       language-homogeneous updates (homog)
   pecopt/                   full_copt (default), GC-LoRA (gc_lora.py; gc_lora_wav2vec2.py for XLS-R), adapter / LoRA templates
-  data/                     snapshot_catalog / drive_index / select / materialise / shard
+  data/                     snapshot_catalog / drive_index / select / import_selection / materialise / shard
   labels/                   fit_kmeans / assign_cluster_labels / layer_features (k-means targets)
-  eval/                     select_checkpoint / benchmark (+ slsb.py) / report / layer_drift
+  eval/                     select_checkpoint / score_checkpoints / benchmark (+ slsb.py) / report / layer_drift
 scripts/
   launch_pretrain.sh        torchrun wrapper (single- and multi-node)
   phase0_throughput.py      throughput / memory probe

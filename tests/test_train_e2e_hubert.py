@@ -4,6 +4,7 @@ checkpoints) and that relaunching resumes instead of restarting."""
 
 import gzip
 import json
+import shutil
 
 import numpy as np
 import pytest
@@ -259,3 +260,7 @@ def test_resume_from_and_no_resume_select_the_checkpoint(tmp_path, monkeypatch):
     # a bad --resume-from is rejected, not silently ignored
     with pytest.raises(FileNotFoundError, match="not a complete checkpoint"):
         resume_point(tmp_path / "nope", out, auto_resume=True)
+    # a damaged newest checkpoint is skipped for the one before it
+    damaged = shutil.copytree(out / "checkpoint-4", out / "checkpoint-6")
+    (damaged / STATE_FILE).write_bytes((damaged / STATE_FILE).read_bytes()[:1000])
+    assert resume_point(None, out, auto_resume=True)[0] == 4
