@@ -156,6 +156,15 @@ def nondefault_method_params(cfg) -> dict:
                 "pecopt_freeze_head": pe.adapter_freeze_head,
             }
         )
+    if pe.method == "lora":
+        out.update(
+            {
+                "pecopt_rank": pe.lora_rank,
+                "pecopt_alpha": pe.lora_alpha,
+                "pecopt_scaling": pe.lora_alpha / pe.lora_rank,
+                "pecopt_target_modules": ",".join(pe.lora_target_modules),
+            }
+        )
     if pe.method == "gc_lora":
         out.update(
             {
@@ -167,7 +176,7 @@ def nondefault_method_params(cfg) -> dict:
                 "pecopt_norm": pe.gc_lora_norm,
             }
         )
-    if pe.method in ("gc_lora", "residual_adapter"):
+    if pe.method in ("gc_lora", "lora", "residual_adapter"):
         out.update(
             {
                 "pecopt_adapter_lr": pe.adapter_lr,

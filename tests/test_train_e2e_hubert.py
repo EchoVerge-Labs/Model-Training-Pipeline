@@ -202,16 +202,22 @@ def test_a_contrastive_model_key_is_rejected(tmp_path):
         train(params)
 
 
-def test_a_pe_copt_method_stops_at_the_template_until_it_is_implemented(tmp_path):
+def test_a_pe_copt_method_refuses_an_encoder_it_cannot_patch(tmp_path):
     import pytest
 
     from pipeline.pecopt import PECoPTConfig
 
     base, shars, labels_path = _setup(tmp_path)
     params = _params(tmp_path, base, shars, labels_path, max_updates=2)
-    params.pretrain.pecopt = PECoPTConfig(method="lora")
-    with pytest.raises(NotImplementedError, match="template only"):
-        train(params)
+    # every method is implemented for WavLM and XLS-R / wav2vec 2.0 only, not HuBERT
+    for method, message in (
+        ("residual_adapter", "residual adapters are implemented for"),
+        ("lora", "LoRA is implemented for"),
+    ):
+        params.pretrain.pecopt = PECoPTConfig(method=method)
+        params.pretrain.output_dir = str(tmp_path / method)  # another method, another run folder
+        with pytest.raises(NotImplementedError, match=message):
+            train(params)
 
 
 def test_final_loss_is_the_last_logged_loss_not_null(tmp_path, monkeypatch):

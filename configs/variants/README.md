@@ -9,12 +9,13 @@ resulting run name with `make name MODEL=<key> VARIANT=...`.
 |---|---|---|
 | `cnn.yaml` | the CNN feature encoder trains | `-cnn` |
 | `homog.yaml` | language-homogeneous updates | `-homog` |
-| `lora.yaml` | PE-CoPT LoRA (template, not implemented yet) | method slot |
 | `adapter.yaml` | PE-CoPT with a residual adapter in every layer, bottleneck 16 (about LoRA's size; WavLM, XLS-R, wav2vec2; `docs/residual-adapter.md`) | method slot |
 | `adapter-draft.yaml` | paper-style: bottleneck 1024, CNN adapter too, head frozen after 2,000 updates, adapter LR 5e-4 | `-draft` |
 | `adapter-lr6e-5.yaml` / `-lr2e-4` / `-lr5e-4` | adapter LR pilots, 1,500 updates (500 head-only) | `-u1500`, `-lr…` |
 | `adapter-smoke.yaml` | after `smoke-1h.yaml`: a 20-update head warm-up | `-smoke` |
 | `gclora.yaml` | PE-CoPT with GC-LoRA on every attention output projection, CNN frozen | method slot |
+| `lora.yaml` | PE-CoPT with LoRA on every layer's query and value projections (WavLM, XLS-R; `docs/lora.md`) | method slot |
+| `lora-smoke.yaml` | after `smoke-1h.yaml`: a 20-update head warm-up | `-smoke` |
 | `gclora-lr3e-5.yaml` / `-lr6e-5` / `-lr1.2e-4` | GC-LoRA adapter LR pilots, 1,500 updates (500 head-only) | `-u1500`, `-lr…` |
 | `gclora-r32.yaml` / `-r64` | GC-LoRA rank pilots, same 1,500-update block at LR 6e-5, alpha = 16 r | `-u1500`, `-r32` / `-r64` |
 | `gclora-headonly.yaml` | pilot block with the head alone (adapters stay at zero): the floor | `-u1500`, `-headonly` |

@@ -1,6 +1,6 @@
 torch>=2.0
 torchaudio
-transformers==5.17.0  # pinned: the GC-LoRA and residual-adapter WavLM patches depend on its internals
+transformers==5.17.0  # pinned: the GC-LoRA, LoRA and residual-adapter WavLM patches depend on its internals
 accelerate
 datasets
 soundfile

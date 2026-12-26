@@ -4,13 +4,13 @@
 (except the CNN, per pretrain.freeze_feature_encoder). `gc_lora` freezes the encoder and
 trains GC-LoRA branches on every attention output projection (WavLM, XLS-R / wav2vec2;
 docs/gc-lora.md); `residual_adapter` freezes it and trains a bottleneck adapter in every layer
-(WavLM, XLS-R / wav2vec2; docs/residual-adapter.md); `lora` is a template, not implemented yet
-(see its stub module).
+(WavLM, XLS-R / wav2vec2; docs/residual-adapter.md); `lora` freezes it and trains plain LoRA on the
+chosen attention projections (WavLM, XLS-R / wav2vec2; docs/lora.md).
 
 Pure pydantic, so the schema can use it without importing torch.
 """
 
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -18,6 +18,8 @@ TrainingMethod = Literal["full_copt", "residual_adapter", "lora", "gc_lora"]
 # The DRAFT paper says adapters go "after each encoder block" without saying where, so the
 # placement is a setting to compare rather than a fixed choice.
 AdapterPlacement = Literal["after_attention", "after_ffn", "after_layer"]
+# The attention projections LoRA can adapt, in the order a run records them.
+LoRATarget = Literal["q_proj", "k_proj", "v_proj", "out_proj"]
 # GC-LoRA's norm after the depthwise conv. masked_gn: GroupNorm(1, r) as in the official code,
 # but with its statistics over the valid frames only (the official code has no padding mask;
 # Whisper's fixed 30 s input never needed one). ln: a per-frame LayerNorm over the r channels,
@@ -44,7 +46,9 @@ class PECoPTConfig(BaseModel):
     # LoRA, on these attention projections (q_proj / k_proj / v_proj / out_proj)
     lora_rank: int = Field(default=8, gt=0)
     lora_alpha: float = Field(default=16.0, gt=0)
-    lora_target_modules: list[str] = Field(default_factory=lambda: ["q_proj", "v_proj"])
+    lora_target_modules: list[LoRATarget] = Field(
+        default_factory=lambda: ["q_proj", "v_proj"], min_length=1
+    )
 
     # GC-LoRA: LoRA on the attention output projection with a gated convolution inside
     gc_lora_rank: int = Field(default=8, gt=0)
@@ -81,10 +85,10 @@ class PECoPTConfig(BaseModel):
         "gc_lora_alpha": ("gc_lora",),
         "gc_lora_dropout": ("gc_lora",),
         "gc_lora_norm": ("gc_lora",),
-        "adapter_lr": ("gc_lora", "residual_adapter"),
-        "head_lr": ("gc_lora", "residual_adapter"),
-        "head_warmup_updates": ("gc_lora", "residual_adapter"),
-        "adapter_weight_decay": ("gc_lora", "residual_adapter"),
+        "adapter_lr": ("gc_lora", "residual_adapter", "lora"),
+        "head_lr": ("gc_lora", "residual_adapter", "lora"),
+        "head_warmup_updates": ("gc_lora", "residual_adapter", "lora"),
+        "adapter_weight_decay": ("gc_lora", "residual_adapter", "lora"),
         "adapter_cnn": ("residual_adapter",),
         "adapter_freeze_head": ("residual_adapter",),
         "gc_lora_conv": ("gc_lora",),
@@ -93,6 +97,14 @@ class PECoPTConfig(BaseModel):
     # Fields also left out of the fingerprint while they hold their default, because they
     # were added after the first GC-LoRA fingerprints were fixed.
     OMITTED_AT_DEFAULT: ClassVar[tuple[str, ...]] = ("gc_lora_conv", "gc_lora_stem")
+
+    @field_validator("lora_target_modules")
+    @classmethod
+    def targets_are_a_set(cls, targets: list[str]) -> list[str]:
+        # one canonical order, so the same targets never give two run fingerprints
+        if len(set(targets)) != len(targets):
+            raise ValueError(f"lora_target_modules repeats a projection: {targets}")
+        return [name for name in get_args(LoRATarget) if name in targets]
 
     @field_validator("gc_lora_kernel_size")
     @classmethod

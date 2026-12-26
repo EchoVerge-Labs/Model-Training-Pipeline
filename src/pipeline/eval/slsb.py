@@ -93,6 +93,10 @@ WAV2VEC2_CAPABLE_SLSB = "0.5.3"
 # The first slsb that attaches residual adapters to a wav2vec 2.0 encoder (patch
 # "wav2vec2-residual-adapter-forward-v1").
 WAV2VEC2_ADAPTER_CAPABLE_SLSB = "0.5.6"
+# The first slsb that loads plain LoRA ("method": "lora", WavLM), and the first that also loads
+# it on a wav2vec 2.0 encoder (patch "wav2vec2-attention-lora-linear-v1").
+LORA_CAPABLE_SLSB = "0.5.5"
+WAV2VEC2_LORA_CAPABLE_SLSB = "0.5.7"
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -136,6 +140,22 @@ def require_pe_capable(upstream, version: str) -> None:
         raise SlsbNotFound(
             f"{upstream} has residual adapters on a wav2vec 2.0 encoder, which slsb {version} "
             f"cannot load. It needs slsb >= {WAV2VEC2_ADAPTER_CAPABLE_SLSB}."
+        )
+    if record.get("method") == "lora" and _version_tuple(version) < _version_tuple(
+        LORA_CAPABLE_SLSB
+    ):
+        raise SlsbNotFound(
+            f"{upstream} has LoRA adapters, which slsb {version} cannot load. It needs slsb "
+            f">= {LORA_CAPABLE_SLSB}."
+        )
+    if (
+        record.get("encoder_class") == "Wav2Vec2Model"
+        and record.get("method") == "lora"
+        and _version_tuple(version) < _version_tuple(WAV2VEC2_LORA_CAPABLE_SLSB)
+    ):
+        raise SlsbNotFound(
+            f"{upstream} has LoRA adapters on a wav2vec 2.0 encoder, which slsb {version} "
+            f"cannot load. It needs slsb >= {WAV2VEC2_LORA_CAPABLE_SLSB}."
         )
     if not record.get("lora_b_abs_max"):
         raise SlsbNotFound(
